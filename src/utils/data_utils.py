@@ -271,17 +271,18 @@ def split_pdf_by_page_count(input_pdf_path:str, pages_per_file:int):
         print(f"Created {output_pdf_path} with pages {start+1} to {end}.")
 
 
-def finalize_pdf(pdf_path:str):
+def finalize_pdf(pdf_path:str, pages_per_file=3000):
     """
     After creating a final merged PDF, check page count and split if needed.
 
     Args:
         pdf_path (str): path of the pdf being checked for page count.
+        pages_per_file (int): default number of pages in a single file if the pdf has to be split
     """
     page_count = get_pdf_page_count(pdf_path)
     if page_count > 2000:
         print(f"PDF had {page_count} pages, so it will be split into multiple parts and the original large PDF will be removed.")
-        split_pdf_by_page_count(pdf_path, pages_per_file=5000)
+        split_pdf_by_page_count(pdf_path, pages_per_file=pages_per_file])
         os.remove(pdf_path)
         
     else:
