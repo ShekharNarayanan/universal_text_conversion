@@ -1,6 +1,6 @@
 # QUOTE_MATCHING :sparkles:
 
-## Features
+## :zap: Features
 1. **Automatic Zip Extraction**  
    - Handles top-level and nested ZIP archives.  
 2. **Combining Different Formats**  
@@ -13,37 +13,42 @@
 ## :wrench: Installation
 
 ### 1. Install Python
-- Make sure you have a suitable version of [Python 3.x](https://www.python.org/downloads/) installed.  
+Make sure you have a suitable version of [Python 3.x](https://www.python.org/downloads/) installed.  
   Any version after 3.6 recommended.
 
-### 2. Install miniconda (Recommended)
+### 2. Install miniconda (Recommended).
 Install the miniconda package manager: [Conda](https://docs.conda.io/en/latest/miniconda.html)
 
-## Usage: 
+### 3. Install Git
+If you do not have Git installed, follow these steps:
+- **Windows**: Download and run the installer from [git-scm.com](https://git-scm.com/download/win).  
+- **macOS**: Install via [Homebrew](https://brew.sh/) with `brew install git`, or download the installer from [git-scm.com](https://git-scm.com/download/mac). 
 
-### 1. Clone the Repository
-    ```bash
-    git clone <YOUR-REPO-URL>
-    ```
-### 2. Change Directory to the Project Folder
-    ```bash
-    cd quote_matching
-    ```
+## :rocket: Usage: 
+Go to a desired folder location in your PC and open git bash. This can be done by right clicking and selecting `open git bash here`.
 
-### 3. Create a Conda Environment (Recommended)
-    ```bash
-    conda create -n quote-matching 
-    conda activate quote-matching
-    ```
+ ### 1. Clone the Repository and go to project folder
+```bash
+   git clone https://gitlab.uvt.nl/tsb-rst/quote_matching.git
+```
+You can now close the git bash terminal. 
 
-### 4. Install the requirements of the project
-    ```bash
+ ### 2. Create a Conda Environment (Recommended)
+ Next, open the miniconda terminal from the start menu and navigate to your project folder chosen in step 1. Then, we can create a conda environment. This can be done using the code below
+
+    cd path/to/your/folder
+    conda create -n quote_matching 
+    conda activate quote_matching
+
+
+### 3. Install the requirements of the project
+    
     pip install -r requirements.txt
-    ```
+    
 
-### 5. Running the scripts (make sure to have the input folders in place), see below for example:
+### 4. Run the merging script (make sure to have the input folders in place), see below for example:
 
-    ```css
+
     quote_matching
     ├── data
     │   ├── input
@@ -57,12 +62,20 @@ Install the miniconda package manager: [Conda](https://docs.conda.io/en/latest/m
         │   └── __init__.py
         └── merge_files.py
 
-    ```
 
-    To run the script, simply write the code below in the miniconda terminal
-    ```bash
+
+To run the merging script, simply write the code below in the miniconda terminal
+
     python -m src.merge_files
-    ```
+
+
+## :book: Additional Notes
+- If you have extremely large PDFs generated, the script will automatically split them to keep file sizes manageable.
+
+- The default number of pages is set to `3000` for a part if the pdf has to be split. You can change this parameter in the `finalize_pdfs()` function in `data_utils.py` script.
+
+And you're all set! 
+
 
 For any questions, please contact s.narayanan@tilburguniversity.edu
 
