@@ -27,7 +27,7 @@ If you do not have Git installed, follow these steps:
 ## :rocket: Usage: 
 Go to a desired folder location in your PC and open git bash. This can be done by right clicking and selecting `open git bash here`.
 
- ### 1. Clone the Repository and go to project folder
+ ### 1. Clone the Repository
 ```bash
    git clone https://gitlab.uvt.nl/tsb-rst/quote_matching.git
 ```
