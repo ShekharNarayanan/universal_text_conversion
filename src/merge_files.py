@@ -30,7 +30,7 @@ for i_path in all_folder_paths:
     
 
 # loop through all folders and merge text files
-for parent_folder_path in tqdm(all_folder_paths[1:], desc="Processing and merging text files"):
+for parent_folder_path in tqdm(all_folder_paths, desc="Processing and merging text files"):
 
     # get paths for all text files
     file_paths = get_all_text_files_in_folder(parent_folder_path, folders_to_ignore=folders_to_ignore) 
