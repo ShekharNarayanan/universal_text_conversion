@@ -7,7 +7,7 @@ A repository for streamlining text analysis. Essentially parses through several 
 2. **Combining Different Formats**  
    - Merge DOCX, PDF, and TXT files together seamlessly.  
 3. **Large File Splitting**  
-   - Splits final PDFs if page counts exceed 2000, to keep them more manageable.  
+   - Splits final PDFs if page counts exceed a chosen threshold, to keep them more manageable.  
 4. **Ignore Irrelevant Folders**  
    - Skips merging text from specified folders (e.g., `literature`, `__MACOSX`).
 
