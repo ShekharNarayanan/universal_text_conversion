@@ -2,55 +2,44 @@
 Merges all the text files into one single pdf or multiple pdf files depending on the pages in it.
 
 '''
-
-import os
-import zipfile
 from tqdm import tqdm
 import time
+import zipfile as zf
 from src.utils.data_utils import (
-    get_all_folder_paths,
+    get_input_folder_paths,
     get_all_text_files_in_folder,
+    extract_zipped_files,
     determine_file_format,
     merge_docs,
     merge_pdfs,
-    merge_mixed_formats,
-    extract_all_zips,
-    input_data_path
+    merge_mixed_formats
 )
 
 # Start time for tracking how long the script takes to run
 start_time = time.time()
 
-# Handle any zip folders in input_data_path:
-for f in os.scandir(input_data_path):
-    if f.is_file() and f.name.lower().endswith('.zip'):
-        # Extract it into a folder with the same name (without extension)
-        folder_name = f.name.rsplit('.zip', 1)[0]
-        extract_dir = os.path.join(input_data_path, folder_name)
-        os.makedirs(extract_dir, exist_ok=True)
-        with zipfile.ZipFile(f.path, 'r') as zip_ref:
-            zip_ref.extractall(extract_dir)
-        os.remove(f.path)
-        # Now extract any nested zips in that new folder
-        extract_all_zips(extract_dir)
+# get all parent folders in the input path
+all_folder_paths = get_input_folder_paths()
 
-# Now get the folder paths again after extracting top-level zips
-all_folder_paths = get_all_folder_paths()
+# decide which folders should be ignored in the analysis
+folders_to_ignore = ['literature','__MACOSX']
 
-# loop through all proect folders and merge text files
-for parent_folder_path in tqdm(all_folder_paths, desc="Processing and merging text files"):
+# extract info from all zipped folders
+for i_path in all_folder_paths:
+    extract_zipped_files(i_path,folders_to_ignore=folders_to_ignore)
+    
 
-    # check if a folder is actually a directory
-    if not os.path.isdir(parent_folder_path):
-        # If still not a directory for some reason, skip
-        print(f"Skipping non-directory path: {parent_folder_path}")
-        continue
+# loop through all folders and merge text files
+for parent_folder_path in tqdm(all_folder_paths[1:], desc="Processing and merging text files"):
 
-    file_paths = get_all_text_files_in_folder(parent_folder_path, folders_to_ignore=['literature','__MACOSX']) # ignore irrelevant folders
+    # get paths for all text files
+    file_paths = get_all_text_files_in_folder(parent_folder_path, folders_to_ignore=folders_to_ignore) 
+
     if not file_paths:
         print(f"No .docx, .pdf, or .txt files found in {parent_folder_path}")
         continue
-
+    
+    # determine file formats
     has_docx, has_pdf, has_txt = determine_file_format(file_paths)
 
     # check for file formats
