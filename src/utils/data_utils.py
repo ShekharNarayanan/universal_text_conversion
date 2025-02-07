@@ -11,9 +11,10 @@ from docxcompose.composer import Composer
 from docx import Document
 from pypdf import PdfWriter, PdfReader
 import pdfplumber
-import zipfile
+import zipfile 
 from docx2pdf import convert as docx2pdf_convert
 from tqdm import tqdm
+
 
 # set/ find project path
 current_dir = Path.cwd().parent
@@ -26,7 +27,7 @@ input_data_path = project_path / 'data' / 'input'
 output_data_path = project_path / 'data' / 'output'
 
 
-def get_all_folder_paths():
+def get_input_folder_paths():
     """
     Get the paths/location of all folders within the input data folder.
     """
@@ -37,37 +38,27 @@ def get_all_folder_paths():
             folder_paths.append(f.path)
     return folder_paths
 
-def extract_all_zips(folder_path:str):
-    """Extracts the zip folders in the input folder. Accomodates for nested structure as well.
+def extract_zipped_files(parent_folder_path,folders_to_ignore:list):
+    """Extract zipped files from a parent folder
 
     Args:
-        folder_path (str): the path of the folder
-    """    
-    
-    extracted = True
-    while extracted:
-        extracted = False
-        for root, _, files in os.walk(folder_path):
-            for file in files:
-                if file.lower().endswith('.zip'):
-                    zip_path = os.path.join(root, file)
-                    with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-                        zip_ref.extractall(root)
-
-                    contents = os.listdir(root)
-                    subfolders = [d for d in contents if os.path.isdir(os.path.join(root, d))]
-                    if len(subfolders) == 1 and subfolders[0] == os.path.basename(root):
-                        single_dir_path = os.path.join(root, subfolders[0])
-                        for item in os.listdir(single_dir_path):
-                            os.rename(os.path.join(single_dir_path, item), os.path.join(root, item))
-                        os.rmdir(single_dir_path)
-
-                    os.remove(zip_path)
-                    extracted = True
-
-            else:
-                return
-                
+        parent_folder_path (str): refers to the path of the folder within which the text files need to be merged.
+        folders_to_ignore (list): ignores folders mentioned in the list
+    """
+    for sub_path, _, files in os.walk(parent_folder_path):     
+        if any(folder.lower() in sub_path.lower() for folder in folders_to_ignore):
+            continue
+        else:
+            for file_name in files:
+                if 'zip' in file_name:
+                    zip_file_path = os.path.join(sub_path,file_name)
+                    extraction_path = sub_path
+                    print(f"extracting files from {zip_file_path}")
+                    with zipfile.ZipFile(zip_file_path,'r') as zip_ref:
+                        zip_ref.extractall(extraction_path)
+                    print("Zipped file extracted successfully")      
+                else:
+                    continue
 
 def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list):
     """
@@ -82,12 +73,13 @@ def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list)
     """    
   
     file_paths = []
-    for root, _, files in os.walk(parent_folder_path):
-        if any(folder_to_ignore.lower() in root.lower() for folder_to_ignore in folders_to_ignore):
+    for sub_path, _, files in os.walk(parent_folder_path):
+        if any(folder_to_ignore.lower() in sub_path.lower() for folder_to_ignore in folders_to_ignore):
             continue
+
         for file in files:
             if file.lower().endswith(('.docx', '.pdf', '.txt')):
-                file_paths.append(os.path.join(root, file))
+                file_paths.append(os.path.join(sub_path, file))
     return file_paths
 
 
