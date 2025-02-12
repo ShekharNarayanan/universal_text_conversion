@@ -14,6 +14,7 @@ import pdfplumber
 import zipfile 
 from docx2pdf import convert as docx2pdf_convert
 from tqdm import tqdm
+import re
 
 
 # set/ find project path
@@ -38,27 +39,36 @@ def get_input_folder_paths():
             folder_paths.append(f.path)
     return folder_paths
 
-def extract_zipped_files(parent_folder_path,folders_to_ignore:list):
-    """Extract zipped files from a parent folder
+def extract_nested_zip(zippedFile, toFolder):
+    """ Unzip a zip file and its contents, including nested zip files
+        Delete the zip file(s) after extraction
+    """
+    with zipfile.ZipFile(zippedFile, 'r') as zfile:
+        zfile.extractall(path=toFolder)
+    os.remove(zippedFile)
+    for root, _, files in os.walk(toFolder):
+        for filename in files:
+            if re.search(r'\.zip$', filename):
+                    fileSpec = os.path.join(root, filename)
+                    if os.path.exists(fileSpec):
+                        extract_nested_zip(fileSpec, root)
+
+
+def get_zipped_files(parent_folder_path):
+    """Get zipped files from a parent folder
 
     Args:
         parent_folder_path (str): refers to the path of the folder within which the text files need to be merged.
         folders_to_ignore (list): ignores folders mentioned in the list
     """
-    for sub_path, _, files in os.walk(parent_folder_path):     
-        if any(folder.lower() in sub_path.lower() for folder in folders_to_ignore):
-            continue
-        else:
-            for file_name in files:
-                if 'zip' in file_name:
-                    zip_file_path = os.path.join(sub_path,file_name)
-                    extraction_path = sub_path
-                    print(f"extracting files from {zip_file_path}")
-                    with zipfile.ZipFile(zip_file_path,'r') as zip_ref:
-                        zip_ref.extractall(extraction_path)
-                    print("Zipped file extracted successfully")      
-                else:
-                    continue
+
+    allfiles = [f for f in os.listdir(parent_folder_path) if os.path.isfile(os.path.join(parent_folder_path, f))]
+    for f in allfiles:
+        if f.endswith(".zip"):
+          return os.path.join(parent_folder_path, f)
+
+                    
+                
 
 def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list):
     """
