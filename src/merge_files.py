@@ -4,11 +4,13 @@ Merges all the text files into one single pdf or multiple pdf files depending on
 '''
 from tqdm import tqdm
 import time
+import os
 import zipfile as zf
 from src.utils.data_utils import (
     get_input_folder_paths,
     get_all_text_files_in_folder,
-    extract_zipped_files,
+    extract_nested_zip,
+    get_zipped_files,
     determine_file_format,
     merge_docs,
     merge_pdfs,
@@ -26,11 +28,17 @@ folders_to_ignore = ['literature','__MACOSX']
 
 # extract info from all zipped folders
 for i_path in all_folder_paths:
-    extract_zipped_files(i_path,folders_to_ignore=folders_to_ignore)
+    zip_path  = get_zipped_files(i_path)
+
+    if zip_path is None:
+        continue
+    else:
+        print("Extracting all zipped folders from",zip_path)
+        extract_nested_zip(zippedFile=zip_path,toFolder=i_path)
     
 
 # loop through all folders and merge text files
-for parent_folder_path in tqdm(all_folder_paths, desc="Processing and merging text files"):
+for parent_folder_path in tqdm(all_folder_paths[0:2], desc="Processing and merging text files"):
 
     # get paths for all text files
     file_paths = get_all_text_files_in_folder(parent_folder_path, folders_to_ignore=folders_to_ignore) 
