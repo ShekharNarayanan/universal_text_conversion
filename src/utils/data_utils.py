@@ -1,8 +1,5 @@
 '''
 Utilities script. Contains elements that are used in the merge_files.py script.
-Once the project path is specified, it will parse through all folders (including nested structures and zipped folders)-
-- to extract all the text documents present. The text documents will be merged into one pdf file or multiple pdf files-
--if the page limit exceeds a certain amount.
 
 '''
 import os
@@ -13,19 +10,11 @@ from pypdf import PdfWriter, PdfReader
 import pdfplumber
 import zipfile 
 from docx2pdf import convert as docx2pdf_convert
-from tqdm import tqdm
 import re
 
-
-# set/ find project path
-current_dir = Path.cwd().parent
-if 'quote_matching' in str(current_dir):
-    project_path = current_dir
-else:
-    project_path = current_dir / 'quote_matching'
-
-input_data_path = project_path / 'data' / 'input'
-output_data_path = project_path / 'data' / 'output'
+# set up path vars
+input_data_path =  r'data/input'
+output_data_path = r'data/output'
 
 
 def get_input_folder_paths():
@@ -60,6 +49,9 @@ def get_zipped_files(parent_folder_path):
     Args:
         parent_folder_path (str): refers to the path of the folder within which the text files need to be merged.
         folders_to_ignore (list): ignores folders mentioned in the list
+
+    Returns:
+        filepath(str): the path for the zip files. 
     """
 
     allfiles = [f for f in os.listdir(parent_folder_path) if os.path.isfile(os.path.join(parent_folder_path, f))]
@@ -67,9 +59,7 @@ def get_zipped_files(parent_folder_path):
         if f.endswith(".zip"):
           return os.path.join(parent_folder_path, f)
 
-                    
-                
-
+                             
 def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list):
     """
     Get the paths of the text files within a folder. Ignores some folders that don't contain valid info if specified. 
@@ -84,10 +74,11 @@ def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list)
   
     file_paths = []
     for sub_path, _, files in os.walk(parent_folder_path):
-        if any(folder_to_ignore.lower() in sub_path.lower() for folder_to_ignore in folders_to_ignore):
+        if any(folder.lower() in sub_path.lower() for folder in folders_to_ignore):
             continue
-
         for file in files:
+            if file.startswith("~$"):
+                continue  # Skip temporary files
             if file.lower().endswith(('.docx', '.pdf', '.txt')):
                 file_paths.append(os.path.join(sub_path, file))
     return file_paths
@@ -107,6 +98,26 @@ def determine_file_format(file_paths:list):
     has_txt = any(file.lower().endswith('.txt') for file in file_paths)
     return has_docx, has_pdf, has_txt
 
+def check_output_exists(parent_folder_path):
+    """Checks if output folder already exists.
+
+    Args:
+        parent_folder_path (str): path to the output folder
+    Returns:
+        bool: returns True if output folder exists and False if it doesn't
+        
+    """    
+    output_folder_name = os.path.basename(parent_folder_path)
+    output_dir = os.path.join(output_data_path, output_folder_name)
+
+    # check if output already exists
+    if os.path.exists(output_dir):
+        print("output already exists.. moving to the next folder")
+        return output_dir, True
+    else:
+        return output_dir, False
+    
+
 def merge_docs(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
     """Merge all docx files
     
@@ -114,30 +125,32 @@ def merge_docs(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_
         input_paths (str): paths of the docx files to be merged
         parent_folder_path (str): path of the folder containing all the text files
         output_file_name (str, optional):  name of the output file. Defaults to "COMBINED_TEXT_FILE".
-    """    
+    """
+    # check if output already exists
+    output_dir, output_exists = check_output_exists(parent_folder_path)   
+    if output_exists:
+        return    
+    
     # Merge all .docx files into one docx
-    base_doc = Document(input_paths[0])
-    composer = Composer(base_doc)
-    print("\n")
-    print("Merging docx files.....")
-    for file_path in input_paths[1:]:
-        doc = Document(file_path)
-        composer.append(doc)
+    else:                
+        merged_doc = Document()
+        for file_path in input_paths:
+            src = Document(file_path)
+            for para in src.paragraphs:
+                merged_doc.add_paragraph(para.text)
+            
+        os.makedirs(output_dir, exist_ok=True)
+        output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
+        merged_doc.save(output_docx_path)
 
-    output_folder_name = os.path.basename(parent_folder_path)
-    output_dir = os.path.join(output_data_path, output_folder_name)
-    os.makedirs(output_dir, exist_ok=True)
-    output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
-    composer.save(output_docx_path)
+        # Convert docx to pdf and remove docx
+        pdf_path = docx_to_pdf(output_docx_path)
+        os.remove(output_docx_path)
 
-    # Convert docx to pdf and remove docx
-    pdf_path = docx_to_pdf(output_docx_path)
-    os.remove(output_docx_path)
+        print(f"Documents merged and converted to PDF: {pdf_path}")
 
-    print(f"Documents merged and converted to PDF: {pdf_path}")
-
-    # Check page count and split if large
-    finalize_pdf(pdf_path)
+        # Check page count and split if large
+        finalize_pdf(pdf_path)
 
 def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
     """Merge all pdf files
@@ -146,25 +159,29 @@ def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBIN
         input_paths (str): paths of the pdfs to be merged
         parent_folder_path (str): path of the folder containing all the text files
         output_file_name (str, optional):  name of the output file. Defaults to "COMBINED_TEXT_FILE".
-    """    
-    # Directly merge PDFs
-    writer = PdfWriter()
+    """ 
+    
+    # check if output already exists
+    output_dir, output_exists = check_output_exists(parent_folder_path)   
+    if output_exists:
+        return          
+    else:
+        # Directly merge PDFs
+        writer = PdfWriter()
 
-    print("\n")
-    print("merging pdf files...")
-    for file_path in input_paths:
-        writer.append(file_path)
+        print("\n")
+        print("merging pdf files...")
+        for file_path in input_paths:
+            writer.append(file_path)
+        
+        os.makedirs(output_dir, exist_ok=True)
+        output_path = os.path.join(output_dir, f"{output_file_name}.pdf")
+        writer.write(output_path)
+        writer.close()
+        print(f"PDFs merged successfully into {output_path}")
 
-    output_folder_name = os.path.basename(parent_folder_path)
-    output_dir = os.path.join(output_data_path, output_folder_name)
-    os.makedirs(output_dir, exist_ok=True)
-    output_path = os.path.join(output_dir, f"{output_file_name}.pdf")
-    writer.write(output_path)
-    writer.close()
-    print(f"PDFs merged successfully into {output_path}")
-
-    # Check page count and split if large
-    finalize_pdf(output_path)
+        # Check page count and split if large
+        finalize_pdf(output_path)
 
 
 def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
@@ -175,44 +192,54 @@ def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, parent_fold
         parent_folder_path (str): path of the folder containing all the text files
         output_file_name (str, optional): name of the output file. Defaults to "COMBINED_TEXT_FILE".
     """    
-    # Convert everything to docx first, then to pdf
-    merged_doc = Document()
 
-    print("\n")
-    print("merging multiple file formats....")
-    # Add docx files
-    for doc_file in doc_files:
-        temp_doc = Document(doc_file)
-        for para in temp_doc.paragraphs:
-            merged_doc.add_paragraph(para.text)
+    # check if output already exists
+    output_dir, output_exists = check_output_exists(parent_folder_path)   
+    if output_exists:
+        return      
+    else:
+        # Convert everything to docx first, then to pdf
+        merged_doc = Document()
 
-    # Add PDFs’ text
-    for pdf_file in pdf_files:
-        with pdfplumber.open(pdf_file) as pdf:
-            for page in pdf.pages:
-                text = page.extract_text() or ""
-                for line in text.split("\n"):
-                    merged_doc.add_paragraph(line)
+        print("\n")
+        print("merging multiple file formats....")
+        
+        # Add docx files
+        for doc_file in doc_files:
+            temp_doc = Document(doc_file)
+            for para in temp_doc.paragraphs:
+                merged_doc.add_paragraph(para.text)
 
-    # Add TXT files
-    for txt_file in txt_files:
-        with open(txt_file, 'r', encoding='utf-8', errors='replace') as f:
-            for line in f:
-                merged_doc.add_paragraph(line.strip())
+        # Add PDFs’ text
+        for pdf_file in pdf_files:
+            try:
+                with pdfplumber.open(pdf_file) as pdf:
+                    for page in pdf.pages:
+                        text = page.extract_text() or ""
+                        for line in text.split("\n"):
+                            merged_doc.add_paragraph(line)
+            except Exception as e:
+                # Optionally handle other exceptions
+                print(f"Unexpected error reading {pdf_file}: {e}.\n Skipping to next pdf.")
+                continue
 
-    output_folder_name = os.path.basename(parent_folder_path)
-    output_dir = os.path.join(output_data_path, output_folder_name)
-    os.makedirs(output_dir, exist_ok=True)
-    output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
-    merged_doc.save(output_docx_path)
+        # Add TXT files
+        for txt_file in txt_files:
+            with open(txt_file, 'r', encoding='utf-8', errors='replace') as f:
+                for line in f:
+                    merged_doc.add_paragraph(line.strip())
+        
+        os.makedirs(output_dir, exist_ok=True)
+        output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
+        merged_doc.save(output_docx_path)
 
-    # Convert docx to pdf and remove docx
-    pdf_path = docx_to_pdf(output_docx_path)
-    os.remove(output_docx_path)
-    print(f"Mixed files merged and converted to PDF: {pdf_path}")
+        # Convert docx to pdf and remove docx
+        pdf_path = docx_to_pdf(output_docx_path)
+        os.remove(output_docx_path)
+        print(f"Mixed files merged and converted to PDF: {pdf_path}")
 
-    # Check page count and split if large
-    finalize_pdf(pdf_path)
+        # Check page count and split if large
+        finalize_pdf(pdf_path)
 
 
 def docx_to_pdf(docx_path:str):
@@ -289,7 +316,3 @@ def finalize_pdf(pdf_path:str, pages_per_file=3000):
         
     else:
         print(f"There was no need of splitting the PDF. Total page count is {page_count}.")
-
-
-
-
