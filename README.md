@@ -69,6 +69,25 @@ To run the merging script, simply write the code below in the miniconda terminal
 
     python -m merge_files
 
+### 5. Glimpses of output and different cases
+
+#### 5.1 Rerunning for new input folders
+
+The script will automatically check whether or not an output folder has been created, and if so, skips to the next folder. This comes handy and saves time when you have add new input folders.
+
+![](img/output_img_1.PNG)
+
+#### 5.2 Progress bar for updates
+
+The python library `tqdm` was used to add a progress bar while the text files are merged.
+
+![](img/output_img_2.PNG)
+
+#### 5.3 Skipping corrupt files
+
+The output will show you which pdfs/docx files are corrupt and could not be opened by the `pdfplumber` package and then skip to the next valid pdf file.
+
+![](img/output_img_3.PNG)
 
 ## :book: Additional Notes
 - If you have extremely large PDFs generated, the script will automatically split them to keep file sizes manageable.
