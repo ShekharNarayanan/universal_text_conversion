@@ -1,5 +1,5 @@
 # QUOTE_MATCHING :sparkles:
-A repository for streamlining text analysis. Essentially parses through several nested folders (zipped or otherwise) to output one text file per folder. Used for the Department of Organization Studies 
+A repository for streamlining text analysis. Essentially parses through several nested folders (zipped or otherwise) to output one text file per folder. Used for the Department of Organization Studies.
 
 ## :zap: Features
 1. **Automatic Zip Extraction**  
@@ -8,8 +8,8 @@ A repository for streamlining text analysis. Essentially parses through several 
    - Merge DOCX, PDF, and TXT files together seamlessly.  
 3. **Large File Splitting**  
    - Splits final PDFs if page counts exceed a chosen threshold, to keep them more manageable.  
-4. **Ignore Irrelevant Folders**  
-   - Skips merging text from specified folders (e.g., `literature`, `__MACOSX`).
+4. **Ignore Irrelevant Folders and Corrupt Files**  
+   - Skips merging text from specified folders (e.g., `literature`, `__MACOSX`) and skips merging corrupt docx/pdf files.
 
 ## :wrench: Installation
 
@@ -67,7 +67,7 @@ You can now close the git bash terminal.
 
 To run the merging script, simply write the code below in the miniconda terminal
 
-    python -m src.merge_files
+    python -m merge_files
 
 
 ## :book: Additional Notes
