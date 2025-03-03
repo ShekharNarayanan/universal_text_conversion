@@ -64,7 +64,7 @@ for parent_folder_path in all_folder_paths:
     has_docx, has_pdf, has_txt = determine_file_format(file_paths)
 
     # check for file formats
-    doc_files = [f for f in file_paths if f.lower().endswith('.docx')]
+    doc_files = [f for f in file_paths if f.lower().endswith('.docx','.odt')]
     pdf_files = [f for f in file_paths if f.lower().endswith('.pdf')]
     txt_files = [f for f in file_paths if f.lower().endswith('.txt')]
 
