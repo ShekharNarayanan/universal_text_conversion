@@ -79,7 +79,7 @@ def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list)
         for file in files:
             if file.startswith("~$"):
                 continue  # Skip temporary files
-            if file.lower().endswith(('.docx', '.pdf', '.txt')):
+            if file.lower().endswith(('.docx', '.pdf', '.txt','.odt')):
                 file_paths.append(os.path.join(sub_path, file))
     return file_paths
 
@@ -93,7 +93,7 @@ def determine_file_format(file_paths:list):
     Returns:
         bool: returns True or False for a specific file format
     """    
-    has_docx = any(file.lower().endswith('.docx') for file in file_paths)
+    has_docx = any(file.lower().endswith(('.docx', '.odt')) for file in file_paths) # include ODT files here!
     has_pdf = any(file.lower().endswith('.pdf') for file in file_paths)
     has_txt = any(file.lower().endswith('.txt') for file in file_paths)
     return has_docx, has_pdf, has_txt
