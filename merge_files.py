@@ -26,14 +26,25 @@ all_folder_paths = get_input_folder_paths()
 folders_to_ignore = ['literature','__MACOSX']
 
 # extract info from all zipped folders
-for i_path in all_folder_paths:
-    zip_path  = get_zipped_files(i_path)
+for path_index,path in enumerate(all_folder_paths):
 
-    if zip_path is None:
-        continue
-    else:
-        print("Extracting all zipped folders from",zip_path)
-        extract_nested_zip(zippedFile=zip_path,toFolder=i_path)
+    # check for top level zip files
+    if os.path.isfile(path) and path.lower().endswith('.zip'):
+        print("Extracting top-level zip file", path)
+        extract_nested_zip(path, toFolder=os.path.splitext(path)[0])
+
+        # remove the folder path related to the zipped file 
+        # and add the unzipped folder path in its place
+        all_folder_paths.pop(path_index)
+        all_folder_paths.append(path.split('.')[0])
+        
+        continue  # move on to the next folder_path in the list
+    
+    # Otherwise assume it's a directory and get zips inside *that* directory:
+    zip_path  = get_zipped_files(path)
+    if zip_path is not None:
+        print("Extracting nested zip inside", path)
+        extract_nested_zip(zippedFile=zip_path, toFolder=path)
     
 
 # loop through all folders and merge text files
