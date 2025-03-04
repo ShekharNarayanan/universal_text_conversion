@@ -55,17 +55,15 @@ You can now close the git bash terminal.
 
 
     quote_matching
-    ├── data
-    │   ├── input
-    │   │   ├── folder_1
-    │   │   ├── folder_2
-    │   │   └── some_archive.zip
-    │   └── output
-    └── src
-        ├── utils
-        │   ├── data_utils.py
-        │   └── __init__.py
-        └── merge_files.py
+      ├── data
+      │   ├── input
+      │   └── output
+      ├── src
+      │   ├── __init__.py
+      │   └── data_utils.py
+      ├── merge_files.py
+
+
 
 
 
