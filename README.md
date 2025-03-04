@@ -5,7 +5,7 @@ A repository for streamlining text analysis. Essentially parses through several 
 1. **Automatic Zip Extraction**  
    - Handles top-level and nested ZIP archives.  
 2. **Combining Different Formats**  
-   - Merge DOCX, PDF, and TXT files together seamlessly.  
+   - Merge DOCX, ODT, PDF, and TXT files together seamlessly.  
 3. **Large File Splitting**  
    - Splits final PDFs if page counts exceed a chosen threshold, to keep them more manageable.  
 4. **Ignore Irrelevant Folders and Corrupt Files**  
