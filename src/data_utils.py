@@ -3,14 +3,13 @@ Utilities script. Contains elements that are used in the merge_files.py script.
 
 '''
 import os
-from pathlib import Path
-from docxcompose.composer import Composer
 from docx import Document
 from pypdf import PdfWriter, PdfReader
 import pdfplumber
 import zipfile 
 from docx2pdf import convert as docx2pdf_convert
 import re
+import pypandoc
 
 # set up path vars
 input_data_path =  r'data/input'
@@ -28,7 +27,7 @@ def get_input_folder_paths():
             folder_paths.append(f.path)
     return folder_paths
 
-def extract_nested_zip(zippedFile, toFolder):
+def extract_nested_zip_folders(zippedFile, toFolder):
     """ Unzip a zip file and its contents, including nested zip files
         Delete the zip file(s) after extraction
     """
@@ -40,11 +39,11 @@ def extract_nested_zip(zippedFile, toFolder):
             if re.search(r'\.zip$', filename):
                     fileSpec = os.path.join(root, filename)
                     if os.path.exists(fileSpec):
-                        extract_nested_zip(fileSpec, root)
+                        extract_nested_zip_folders(fileSpec, root)
 
 
-def get_zipped_files(parent_folder_path):
-    """Get zipped files from a parent folder
+def get_all_zipfile_paths(parent_folder_path):
+    """Get all the zipped file paths from a parent folder
 
     Args:
         parent_folder_path (str): refers to the path of the folder within which the text files need to be merged.
@@ -60,7 +59,7 @@ def get_zipped_files(parent_folder_path):
           return os.path.join(parent_folder_path, f)
 
                              
-def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list):
+def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list, included_file_formats=['pdf','txt','odt','docx']):
     """
     Get the paths of the text files within a folder. Ignores some folders that don't contain valid info if specified. 
 
@@ -79,24 +78,30 @@ def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list)
         for file in files:
             if file.startswith("~$"):
                 continue  # Skip temporary files
-            if file.lower().endswith(('.docx', '.pdf', '.txt','.odt')):
+
+            # check file format belongs in included formats
+            file_format = file.split('.')[1]
+            if file_format in included_file_formats:
                 file_paths.append(os.path.join(sub_path, file))
     return file_paths
 
 
 def determine_file_format(file_paths:list):
     """
-    Determines the file format of the text files. Includes txt, docx and pdf files.
+    Determines the file format of the text files. Includes txt, docx, odt and pdf files.
 
     Args:
         file_paths (list): list of all filepaths in the folder
     Returns:
         bool: returns True or False for a specific file format
     """    
-    has_docx = any(file.lower().endswith(('.docx', '.odt')) for file in file_paths) # include ODT files here!
-    has_pdf = any(file.lower().endswith('.pdf') for file in file_paths)
-    has_txt = any(file.lower().endswith('.txt') for file in file_paths)
-    return has_docx, has_pdf, has_txt
+
+    has_docx = any(file.lower().endswith('.docx') for file in file_paths)
+    has_odt  = any(file.lower().endswith('.odt') for file in file_paths)
+    has_pdf  = any(file.lower().endswith('.pdf') for file in file_paths)
+    has_txt  = any(file.lower().endswith('.txt') for file in file_paths)
+
+    return has_docx, has_odt, has_pdf, has_txt
 
 def check_output_exists(parent_folder_path):
     """Checks if output folder already exists.
@@ -118,7 +123,7 @@ def check_output_exists(parent_folder_path):
         return output_dir, False
     
 
-def merge_docs(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
+def merge_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
     """Merge all docx files
     
     Args:
@@ -152,6 +157,42 @@ def merge_docs(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_
         # Check page count and split if large
         finalize_pdf(pdf_path)
 
+def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
+    
+    """Convert all odt files first docx files, merge the docx files and then convert them pdfs.
+    
+    Args:
+        input_paths (str): paths of the docx files to be merged
+        parent_folder_path (str): path of the folder containing all the text files
+        output_file_name (str, optional):  name of the output file. Defaults to "COMBINED_TEXT_FILE".
+    """
+
+    # check if output already exists
+    _, output_exists = check_output_exists(parent_folder_path)   
+    if output_exists:
+        return    
+    
+    # Merge all .docx files into one docx
+    else:           
+        # convert each odt file to docx    
+        temp_docx_files = []
+        for path in input_paths:
+            base = os.path.splitext(path)[0]
+            temp_docx = base + "_temp.docx"
+            pypandoc.convert_file(
+                source_file=path,
+                to="docx",
+                outputfile=temp_docx
+            )
+            temp_docx_files.append(temp_docx)
+
+        merge_docs_and_convert_to_pdf(input_paths=temp_docx_files,
+                                       parent_folder_path=parent_folder_path,
+                                       output_file_name=output_file_name)
+
+
+
+
 def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
     """Merge all pdf files
 
@@ -184,7 +225,7 @@ def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBIN
         finalize_pdf(output_path)
 
 
-def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
+def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, odt_files:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
     """Merge all text files of different file formats
 
     Args:
@@ -228,6 +269,20 @@ def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, parent_fold
             with open(txt_file, 'r', encoding='utf-8', errors='replace') as f:
                 for line in f:
                     merged_doc.add_paragraph(line.strip())
+
+
+        # Add ODT files content
+        for odt_file in odt_files:
+            base_name = os.path.splitext(odt_file)[0]
+            temp_docx = base_name + "_temp_for_merge.docx"
+            pypandoc.convert_file(
+                source_file=odt_file,
+                to="docx",
+                outputfile=temp_docx
+            )
+            odt_as_docx = Document(temp_docx)
+            for para in odt_as_docx.paragraphs:
+                merged_doc.add_paragraph(para.text)
         
         os.makedirs(output_dir, exist_ok=True)
         output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
