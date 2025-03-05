@@ -1,5 +1,5 @@
 # QUOTE_MATCHING :sparkles:
-A repository for streamlining text analysis. Essentially parses through several nested folders (zipped or otherwise) to output one text file per folder. Used for the Department of Organization Studies.
+A repository for handling unstructured text documents and streamlining text analysis. Essentially parses through several nested folders (zipped or otherwise) to access all the text files and convert them to pdf. Used for the Department of Organization Studies.
 
 ## :zap: Features
 1. **Automatic Zip Extraction**  
