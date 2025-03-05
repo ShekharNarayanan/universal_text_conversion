@@ -185,6 +185,7 @@ def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
                 outputfile=temp_docx
             )
             temp_docx_files.append(temp_docx)
+            os.remove(path)
 
         merge_docs_and_convert_to_pdf(input_paths=temp_docx_files,
                                        parent_folder_path=parent_folder_path,
