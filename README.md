@@ -46,6 +46,11 @@ You can now close the git bash terminal.
 
 
 ### 3. Install the requirements of the project
+
+Before you pip install the requirements, please install pypandoc using conda as follows:
+   `conda install pypandoc`
+
+Then proceed with:
     
     pip install -r requirements.txt
 
