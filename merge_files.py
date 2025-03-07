@@ -53,10 +53,9 @@ for path_index,path in enumerate(all_folder_paths):
 
 # loop through all folders and merge text files
 for parent_folder_path in all_folder_paths:
-
     print("*"*100)
     print("Starting merging process for", os.path.basename(parent_folder_path))
-    print("*"*100)
+    
     # get paths for all text files
     file_paths = get_all_text_files_in_folder(parent_folder_path, folders_to_ignore=folders_to_ignore, included_file_formats=included_file_formats) 
 
@@ -69,7 +68,7 @@ for parent_folder_path in all_folder_paths:
 
     # check for file formats
     # doc_files = [f for f in file_paths if f.lower().endswith('.docx','.odt')]
-    doc_files = [f for f in file_paths if f.lower().endswith('.pdf')]
+    doc_files = [f for f in file_paths if f.lower().endswith('.docx')]
     odt_files = [f for f in file_paths if f.lower().endswith('.odt')]
     pdf_files = [f for f in file_paths if f.lower().endswith('.pdf')]
     txt_files = [f for f in file_paths if f.lower().endswith('.txt')]
@@ -91,5 +90,5 @@ for parent_folder_path in all_folder_paths:
         merge_mixed_formats(doc_files, pdf_files, txt_files, odt_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
 
 end_time = time.time()
-print("*"*100)
+
 print(f"Script executed in {end_time - start_time:.2f} seconds.")
