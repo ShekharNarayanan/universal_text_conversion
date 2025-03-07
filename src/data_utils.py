@@ -10,6 +10,7 @@ import zipfile
 from docx2pdf import convert as docx2pdf_convert
 import re
 import pypandoc
+from tqdm import tqdm
 
 # set up path vars
 input_data_path =  r'data/input'
@@ -139,7 +140,8 @@ def merge_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
     # Merge all .docx files into one docx
     else:                
         merged_doc = Document()
-        for file_path in input_paths:
+        print("TOTAL FILES:", len(input_paths))
+        for file_path in tqdm(input_paths,total=len(input_paths),desc="merging docx files into one file"):
             src = Document(file_path)
             for para in src.paragraphs:
                 merged_doc.add_paragraph(para.text)
@@ -149,6 +151,7 @@ def merge_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
         merged_doc.save(output_docx_path)
 
         # Convert docx to pdf and remove docx
+        
         pdf_path = docx_to_pdf(output_docx_path)
         os.remove(output_docx_path)
 
@@ -159,37 +162,42 @@ def merge_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
 
 def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
     
-    """Convert all odt files first docx files, merge the docx files and then convert them pdfs.
-    
-    Args:
-        input_paths (str): paths of the docx files to be merged
-        parent_folder_path (str): path of the folder containing all the text files
-        output_file_name (str, optional):  name of the output file. Defaults to "COMBINED_TEXT_FILE".
-    """
+    """Convert ODT files to DOCX, merge, then convert to PDF. Stop if size shrinks >50%."""
 
-    # check if output already exists
     _, output_exists = check_output_exists(parent_folder_path)   
     if output_exists:
         return    
-    
-    # Merge all .docx files into one docx
-    else:           
-        # convert each odt file to docx    
-        temp_docx_files = []
-        for path in input_paths:
-            base = os.path.splitext(path)[0]
-            temp_docx = base + "_temp.docx"
-            pypandoc.convert_file(
-                source_file=path,
-                to="docx",
-                outputfile=temp_docx
-            )
-            temp_docx_files.append(temp_docx)
-            os.remove(path)
 
-        merge_docs_and_convert_to_pdf(input_paths=temp_docx_files,
-                                       parent_folder_path=parent_folder_path,
-                                       output_file_name=output_file_name)
+    temp_docx_files = []
+
+    for path in input_paths:
+        original_size = os.path.getsize(path)
+        base = os.path.splitext(path)[0]
+        temp_docx = base + "_temp.docx"
+
+        pypandoc.convert_file(
+            source_file=path,
+            to="docx",
+            outputfile=temp_docx
+        )
+
+        # Check size comparison
+        original_size = os.path.getsize(path)
+        converted_size = os.path.getsize(temp_docx)
+
+        if converted_size < 0.5 * original_size:
+            print(f"ERROR: {os.path.basename(path)} shrunk significantly after conversion.")
+            os.remove(temp_docx)
+            raise ValueError(f"Conversion reduced {path} size by more than 50%.")
+
+        temp_docx_files.append(temp_docx)
+        os.remove(path)
+
+    merge_docs_and_convert_to_pdf(
+        input_paths=temp_docx_files,
+        parent_folder_path=parent_folder_path,
+        output_file_name=output_file_name
+    )
 
 
 
@@ -212,8 +220,8 @@ def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBIN
         writer = PdfWriter()
 
         print("\n")
-        print("merging pdf files...")
-        for file_path in input_paths:
+        print("TOTAL FILES:", len(input_paths))
+        for file_path in tqdm(input_paths,total=len(input_paths),desc="merging pdfs"):
             writer.append(file_path)
         
         os.makedirs(output_dir, exist_ok=True)
@@ -244,16 +252,18 @@ def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, odt_files:s
         merged_doc = Document()
 
         print("\n")
-        print("merging multiple file formats....")
+        print("Merging multiple file formats....")
         
         # Add docx files
-        for doc_file in doc_files:
+        print("TOTAL DOC FILES",len(doc_files))
+        for doc_file in tqdm(doc_files, total=len(doc_files),desc="add docx files' contents into the main doc"):
             temp_doc = Document(doc_file)
             for para in temp_doc.paragraphs:
                 merged_doc.add_paragraph(para.text)
 
         # Add PDFs’ text
-        for pdf_file in pdf_files:
+        print("TOTAL FILES:", len(pdf_files))
+        for pdf_file in tqdm(pdf_files,total=len(pdf_files),desc="add pdf files' contents into the main doc"):
             try:
                 with pdfplumber.open(pdf_file) as pdf:
                     for page in pdf.pages:
@@ -266,14 +276,16 @@ def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, odt_files:s
                 continue
 
         # Add TXT files
-        for txt_file in txt_files:
+        print("TOTAL FILES:", len(txt_files))
+        for txt_file in tqdm(txt_files,total=len(txt_files),desc="add txt_files' contents into the main doc"):
             with open(txt_file, 'r', encoding='utf-8', errors='replace') as f:
                 for line in f:
                     merged_doc.add_paragraph(line.strip())
 
 
         # Add ODT files content
-        for odt_file in odt_files:
+        print("TOTAL FILES:", len(odt_files))
+        for odt_file in tqdm(odt_files,total=len(odt_files),desc="add odt_files' contents into the main doc"):
             base_name = os.path.splitext(odt_file)[0]
             temp_docx = base_name + "_temp_for_merge.docx"
             pypandoc.convert_file(
@@ -309,6 +321,7 @@ def docx_to_pdf(docx_path:str):
         str: path of converted pdf file
     """    
     pdf_path = docx_path.replace(".docx", ".pdf")
+    print("Converting to pdf...")
     docx2pdf_convert(docx_path, pdf_path)
     return pdf_path
 
