@@ -35,17 +35,20 @@ Go to a desired folder location in your PC and open git bash. This can be done b
 You can now close the git bash terminal. 
 
  ### 2. Create a Conda Environment and Install the requirements (Recommended)
- Next, open the miniconda terminal from the start menu and navigate to your project folder chosen in step 1. Then, we can create a conda environment. This step will use the `environment.yml` file and also install all the dependences with the channels meant to install them properly. This can be done using the code below. 
+ Next, open the miniconda terminal from the start menu and navigate to your project folder chosen in step 1. Then, we can create a conda environment. This step will use the `environment.yml` file and also install all the dependences with the channels meant to install them properly. This can be done using the code segments below. 
 
-   `cd path/to/your/project/folder`
 
-  ** The step below only has to be done once!**
+    cd path/to/your/project/folder
 
-   `conda env create -f environment.yml`
+**The step below only has to be done once!**
 
-   **The step below has to be done everytime you wish to run the scripts as it activates the environment!**
+      conda env create -f environment.yml
 
-   `conda activate quote_matching`
+
+
+**The step below has to be done everytime you wish to run the scripts as it activates the environment!**
+
+        conda activate quote_matching
 
 
 ### 4. Run the merging script (make sure to have the input folders in place), see below for example:
