@@ -12,6 +12,7 @@ from src.data_utils import (
     get_all_zipfile_paths,
     determine_file_format,
     merge_docx_and_convert_to_pdf,
+    merge_old_docs_and_convert_to_pdf,
     merge_odts_and_convert_to_pdf,
     merge_pdfs,
     merge_mixed_formats
@@ -78,7 +79,7 @@ for parent_folder_path in all_folder_paths:
         merge_docx_and_convert_to_pdf(docx_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
 
     elif has_old_doc and not has_docx and not has_pdf and not has_txt and not has_odt:
-        merge_docx_and_convert_to_pdf(docx_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
+        merge_old_docs_and_convert_to_pdf(docx_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
 
     elif has_odt and not has_pdf and not has_txt and not has_docx and not has_old_doc:
         merge_odts_and_convert_to_pdf(odt_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
