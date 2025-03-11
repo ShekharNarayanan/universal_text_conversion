@@ -11,6 +11,9 @@ from docx2pdf import convert as docx2pdf_convert
 import re
 import pypandoc
 from tqdm import tqdm
+from doc2docx import convert as doc2docx_convert
+import win32com.client as win32
+from win32com.client import constants
 
 # set up path vars
 input_data_path =  r'data/input'
@@ -60,7 +63,7 @@ def get_all_zipfile_paths(parent_folder_path):
           return os.path.join(parent_folder_path, f)
 
                              
-def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list, included_file_formats=['pdf','txt','odt','docx']):
+def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list, included_file_formats=['pdf','txt','odt','docx','doc']):
     """
     Get the paths of the text files within a folder. Ignores some folders that don't contain valid info if specified. 
 
@@ -98,11 +101,12 @@ def determine_file_format(file_paths:list):
     """    
 
     has_docx = any(file.lower().endswith('.docx') for file in file_paths)
+    has_old_doc = any(file.lower().endswith('.doc') for file in file_paths)
     has_odt  = any(file.lower().endswith('.odt') for file in file_paths)
     has_pdf  = any(file.lower().endswith('.pdf') for file in file_paths)
     has_txt  = any(file.lower().endswith('.txt') for file in file_paths)
 
-    return has_docx, has_odt, has_pdf, has_txt
+    return has_docx, has_old_doc, has_odt, has_pdf, has_txt
 
 def check_output_exists(parent_folder_path):
     """Checks if output folder already exists.
@@ -124,8 +128,8 @@ def check_output_exists(parent_folder_path):
         return output_dir, False
     
 
-def merge_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
-    """Merge all docx files
+def merge_docx_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
+    """Merge all docx files and convert them to pdf(s)
     
     Args:
         input_paths (str): paths of the docx files to be merged
@@ -139,16 +143,16 @@ def merge_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
     
     # Merge all .docx files into one docx
     else:                
-        merged_doc = Document()
-        print("TOTAL FILES:", len(input_paths))
-        for file_path in tqdm(input_paths,total=len(input_paths),desc="merging docx files into one file"):
+        merged_docx = Document()
+        print("TOTAL DOCX FILES:", len(input_paths) )
+        for file_path in tqdm(input_paths,total=len(input_paths) ,desc="merging docx files into one file"):
             src = Document(file_path)
             for para in src.paragraphs:
-                merged_doc.add_paragraph(para.text)
+                merged_docx.add_paragraph(para.text)
             
         os.makedirs(output_dir, exist_ok=True)
         output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
-        merged_doc.save(output_docx_path)
+        merged_docx.save(output_docx_path)
 
         # Convert docx to pdf and remove docx
         
@@ -159,6 +163,43 @@ def merge_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
 
         # Check page count and split if large
         finalize_pdf(pdf_path)
+
+def merge_old_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
+    """Converts old word docs (1993 to 2007 format doc files) first to docx files and then to pdf files
+    """
+
+    _, output_exists = check_output_exists(parent_folder_path)   
+    if output_exists:
+        return    
+
+    temp_docx_files = []
+
+    for path in input_paths:
+        original_size = os.path.getsize(path)
+        base = os.path.splitext(path)[0]
+        temp_docx = base + "_temp.docx"
+
+        # convert old doc file to docx
+        doc2docx_convert(path,temp_docx)
+
+        # Check size comparison
+        original_size = os.path.getsize(path)
+        converted_size = os.path.getsize(temp_docx)
+
+        if converted_size < 0.5 * original_size:
+            print(f"ERROR: {os.path.basename(path)} shrunk significantly after conversion.")
+            os.remove(temp_docx)
+            raise ValueError(f"Conversion reduced {path} size by more than 50%.")
+
+        temp_docx_files.append(temp_docx)
+        os.remove(path)
+
+    merge_docx_and_convert_to_pdf(
+        input_paths=temp_docx_files,
+        parent_folder_path=parent_folder_path,
+        output_file_name=output_file_name
+    )
+
 
 def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
     
@@ -193,12 +234,11 @@ def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
         temp_docx_files.append(temp_docx)
         os.remove(path)
 
-    merge_docs_and_convert_to_pdf(
+    merge_docx_and_convert_to_pdf(
         input_paths=temp_docx_files,
         parent_folder_path=parent_folder_path,
         output_file_name=output_file_name
     )
-
 
 
 
@@ -220,8 +260,8 @@ def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBIN
         writer = PdfWriter()
 
         print("\n")
-        print("TOTAL FILES:", len(input_paths))
-        for file_path in tqdm(input_paths,total=len(input_paths),desc="merging pdfs"):
+        print("TOTAL PDF FILES:", len(input_paths) )
+        for file_path in tqdm(input_paths,total=len(input_paths) ,desc="merging pdfs"):
             writer.append(file_path)
         
         os.makedirs(output_dir, exist_ok=True)
@@ -234,11 +274,11 @@ def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBIN
         finalize_pdf(output_path)
 
 
-def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, odt_files:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
+def merge_mixed_formats(docx_files:str, old_doc_files:str, pdf_files:str, txt_files:str, odt_files:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
     """Merge all text files of different file formats
 
     Args:
-        doc_files (str),pdf_files (str), txt_files (str): paths of text files based on their file formats
+        docx_files(str), old_doc_files (str),pdf_files (str), txt_files (str): paths of text files based on their file formats
         parent_folder_path (str): path of the folder containing all the text files
         output_file_name (str, optional): name of the output file. Defaults to "COMBINED_TEXT_FILE".
     """    
@@ -249,43 +289,58 @@ def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, odt_files:s
         return      
     else:
         # Convert everything to docx first, then to pdf
-        merged_doc = Document()
+        merged_docx = Document()
 
         print("\n")
         print("Merging multiple file formats....")
         
         # Add docx files
-        print("TOTAL DOC FILES",len(doc_files))
-        for doc_file in tqdm(doc_files, total=len(doc_files),desc="add docx files' contents into the main doc"):
-            temp_doc = Document(doc_file)
+        print("TOTAL DOCX FILES",len(docx_files) )
+        for docx_file in tqdm(docx_files, total=len(docx_files) ,desc="add docx files' contents into the main doc"):
+            temp_doc = Document(docx_file)
             for para in temp_doc.paragraphs:
-                merged_doc.add_paragraph(para.text)
+                merged_docx.add_paragraph(para.text)
+
+        #TODO: Add old doc files
+        print("TOTAL OLD_DOC FILES:", len(old_doc_files) )
+        for old_doc_file in tqdm(old_doc_files,total=len(old_doc_files) ,desc="add old_doc_files' contents into the main doc"):
+            base_name = os.path.splitext(old_doc_file)[0]
+            temp_docx = base_name + "_temp_for_merge.docx"
+
+            doc2docx_convert(old_doc_file,temp_docx)
+
+            old_doc_as_docx = Document(temp_docx)
+            for para in old_doc_as_docx.paragraphs:
+                merged_docx.add_paragraph(para.text)
+
+            # remove old doc file
+            os.remove(old_doc_file)
 
         # Add PDFs’ text
-        print("TOTAL FILES:", len(pdf_files))
-        for pdf_file in tqdm(pdf_files,total=len(pdf_files),desc="add pdf files' contents into the main doc"):
+        print("TOTAL PDF FILES:", len(pdf_files) )
+        for pdf_file in tqdm(pdf_files,total=len(pdf_files) ,desc="add pdf files' contents into the main doc"):
             try:
                 with pdfplumber.open(pdf_file) as pdf:
                     for page in pdf.pages:
                         text = page.extract_text() or ""
                         for line in text.split("\n"):
-                            merged_doc.add_paragraph(line)
+                            merged_docx.add_paragraph(line)
             except Exception as e:
                 # Optionally handle other exceptions
                 print(f"Unexpected error reading {pdf_file}: {e}.\n Skipping to next pdf.")
                 continue
 
         # Add TXT files
-        print("TOTAL FILES:", len(txt_files))
-        for txt_file in tqdm(txt_files,total=len(txt_files),desc="add txt_files' contents into the main doc"):
+        print("TOTAL TXT FILES:", len(txt_files) )
+        for txt_file in tqdm(txt_files,total=len(txt_files) ,desc="add txt_files' contents into the main doc"):
             with open(txt_file, 'r', encoding='utf-8', errors='replace') as f:
                 for line in f:
-                    merged_doc.add_paragraph(line.strip())
+                    merged_docx.add_paragraph(line.strip())
 
 
         # Add ODT files content
-        print("TOTAL FILES:", len(odt_files))
-        for odt_file in tqdm(odt_files,total=len(odt_files),desc="add odt_files' contents into the main doc"):
+        print("TOTAL ODT FILES:", len(odt_files) )
+        for odt_file in tqdm(odt_files,total=len(odt_files) ,desc="add odt_files' contents into the main doc"):
             base_name = os.path.splitext(odt_file)[0]
             temp_docx = base_name + "_temp_for_merge.docx"
             pypandoc.convert_file(
@@ -295,11 +350,12 @@ def merge_mixed_formats(doc_files:str, pdf_files:str, txt_files:str, odt_files:s
             )
             odt_as_docx = Document(temp_docx)
             for para in odt_as_docx.paragraphs:
-                merged_doc.add_paragraph(para.text)
-        
+                merged_docx.add_paragraph(para.text)
+            os.remove(odt_file)
+
         os.makedirs(output_dir, exist_ok=True)
         output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
-        merged_doc.save(output_docx_path)
+        merged_docx.save(output_docx_path)
 
         # Convert docx to pdf and remove docx
         pdf_path = docx_to_pdf(output_docx_path)
