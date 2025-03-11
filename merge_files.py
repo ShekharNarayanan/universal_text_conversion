@@ -11,7 +11,7 @@ from src.data_utils import (
     extract_nested_zip_folders,
     get_all_zipfile_paths,
     determine_file_format,
-    merge_docs_and_convert_to_pdf,
+    merge_docx_and_convert_to_pdf,
     merge_odts_and_convert_to_pdf,
     merge_pdfs,
     merge_mixed_formats
@@ -27,7 +27,7 @@ all_folder_paths = get_input_folder_paths()
 folders_to_ignore = ['literature','__MACOSX']
 
 # currently used file formats 
-included_file_formats=['pdf','txt','odt','docx']
+included_file_formats=['pdf','txt','odt','docx','doc']
 
 # extract info from all zipped folders
 for path_index,path in enumerate(all_folder_paths):
@@ -64,30 +64,33 @@ for parent_folder_path in all_folder_paths:
         continue
     
     # determine file formats
-    has_docx, has_odt, has_pdf, has_txt = determine_file_format(file_paths)
+    has_docx, has_old_doc, has_odt, has_pdf, has_txt = determine_file_format(file_paths)
 
     # check for file formats
-    # doc_files = [f for f in file_paths if f.lower().endswith('.docx','.odt')]
-    doc_files = [f for f in file_paths if f.lower().endswith('.docx')]
+    docx_files = [f for f in file_paths if f.lower().endswith('.docx')]
+    old_doc_files = [f for f in file_paths if f.lower().endswith('.doc')]
     odt_files = [f for f in file_paths if f.lower().endswith('.odt')]
     pdf_files = [f for f in file_paths if f.lower().endswith('.pdf')]
     txt_files = [f for f in file_paths if f.lower().endswith('.txt')]
 
     # merge files based on the formats
-    if has_docx and not has_pdf and not has_txt and not has_odt:
-        merge_docs_and_convert_to_pdf(doc_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
+    if has_docx and not has_pdf and not has_txt and not has_odt and not has_old_doc:
+        merge_docx_and_convert_to_pdf(docx_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
 
-    elif has_odt and not has_pdf and not has_txt and not has_docx:
+    elif has_old_doc and not has_docx and not has_pdf and not has_txt and not has_odt:
+        merge_docx_and_convert_to_pdf(docx_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
+
+    elif has_odt and not has_pdf and not has_txt and not has_docx and not has_old_doc:
         merge_odts_and_convert_to_pdf(odt_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
 
-    elif has_pdf and not has_docx and not has_txt and not has_odt:
+    elif has_pdf and not has_docx and not has_txt and not has_odt and not has_old_doc:
         merge_pdfs(pdf_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
 
-    elif has_txt and not has_docx and not has_pdf and not has_odt:
+    elif has_txt and not has_docx and not has_pdf and not has_odt and not has_old_doc:
         merge_mixed_formats([], [], txt_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
 
     else:
-        merge_mixed_formats(doc_files, pdf_files, txt_files, odt_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
+        merge_mixed_formats(docx_files=docx_files,old_doc_files=old_doc_files,pdf_files= pdf_files, txt_files=txt_files, odt_files=odt_files, parent_folder_path=parent_folder_path, output_file_name="COMBINED_TEXT_FILE")
 
 end_time = time.time()
 
