@@ -3,7 +3,7 @@ Utilities script. Contains elements that are used in the merge_files.py script.
 
 '''
 import os
-from docx import Document
+from docx import Document as docx_Document # we import the class Document() from docx and spire, so we differentiate them here
 from pypdf import PdfWriter, PdfReader
 import pdfplumber
 import zipfile 
@@ -12,8 +12,10 @@ import re
 import pypandoc
 from tqdm import tqdm
 from doc2docx import convert as doc2docx_convert
-import win32com.client as win32
-from win32com.client import constants
+from spire.doc import *
+from spire.doc.common import *
+from difflib import SequenceMatcher
+
 
 # set up path vars
 input_data_path =  r'data/input'
@@ -61,9 +63,53 @@ def get_all_zipfile_paths(parent_folder_path):
     for f in allfiles:
         if f.endswith(".zip"):
           return os.path.join(parent_folder_path, f)
+        
+def extract_text(file_path: str) -> str:
+    """
+    Convert the given file to plain text using pypandoc.
+    Return a single string with unnecessary whitespace removed.
+    """
+    raw_text = pypandoc.convert_file(file_path, to='plain')
+    return ' '.join(raw_text.split())
 
+def check_text_similarity_after_conversion(original_file_path: str, converted_file_path: str,similarity_threshold: float = 0.90):
+    """
+    Checks whether the converted file's text is sufficiently similar
+    to the original file's text. Raises ValueError if similarity
+    is below the specified threshold. 
+    
+    NOTE: Will not check similarity between old and new docx files as the method to do that is redundant-
+    no reasonable way to access raw text from it and compare it the text in docx. 
+    (We will have to use the doc to docx conversion library to extract the text, so similarity is bound to be the same )
+    """
+
+    if os.path.splitext(original_file_path)[1].lower().lstrip('.') == 'doc':
+        pass
+    else:
+        # 1) Extract text from the original file
+        original_text = extract_text(original_file_path)
+        
+        # 2) Extract text from the converted DOCX
+        converted_text = extract_text(converted_file_path)
+        
+        # 3) Compare with SequenceMatcher
+        matcher = SequenceMatcher(None, original_text, converted_text)
+        ratio = matcher.ratio()
+        
+        # print(f"Text similarity: {ratio:.2f}")
+        
+        if ratio < similarity_threshold:
+            # Remove the converted file and raise an error to stop the pipeline
+            os.remove(converted_file_path)
+            raise ValueError(
+                f"Conversion from {original_file_path} lost content. "
+                f"Similarity {ratio:.2f} is below threshold {similarity_threshold}."
+            )                   
+
+
+        
                              
-def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list, included_file_formats=['pdf','txt','odt','docx','doc']):
+def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list, included_file_formats=['pdf','txt','odt','docx','doc','rtf']):
     """
     Get the paths of the text files within a folder. Ignores some folders that don't contain valid info if specified. 
 
@@ -84,7 +130,7 @@ def get_all_text_files_in_folder(parent_folder_path:str, folders_to_ignore:list,
                 continue  # Skip temporary files
 
             # check file format belongs in included formats
-            file_format = file.split('.')[1]
+            file_format = os.path.splitext(file)[1].lower().lstrip('.')
             if file_format in included_file_formats:
                 file_paths.append(os.path.join(sub_path, file))
     return file_paths
@@ -105,8 +151,9 @@ def determine_file_format(file_paths:list):
     has_odt  = any(file.lower().endswith('.odt') for file in file_paths)
     has_pdf  = any(file.lower().endswith('.pdf') for file in file_paths)
     has_txt  = any(file.lower().endswith('.txt') for file in file_paths)
+    has_rtf = any(file.lower().endswith('.rtf') for file in file_paths)
 
-    return has_docx, has_old_doc, has_odt, has_pdf, has_txt
+    return has_docx, has_old_doc, has_odt, has_pdf, has_txt, has_rtf
 
 def check_output_exists(parent_folder_path):
     """Checks if output folder already exists.
@@ -143,10 +190,10 @@ def merge_docx_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
     
     # Merge all .docx files into one docx
     else:                
-        merged_docx = Document()
+        merged_docx = docx_Document()
         print("TOTAL DOCX FILES:", len(input_paths) )
         for file_path in tqdm(input_paths,total=len(input_paths) ,desc="merging docx files into one file"):
-            src = Document(file_path)
+            src = docx_Document(file_path)
             for para in src.paragraphs:
                 merged_docx.add_paragraph(para.text)
             
@@ -164,8 +211,9 @@ def merge_docx_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
         # Check page count and split if large
         finalize_pdf(pdf_path)
 
+
 def merge_old_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
-    """Converts old word docs (1993 to 2007 format doc files) first to docx files and then to pdf files
+    """Converts old word docs (1993 to 2007 format) first to docx files and then to pdf files
     """
 
     _, output_exists = check_output_exists(parent_folder_path)   
@@ -175,21 +223,14 @@ def merge_old_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_fi
     temp_docx_files = []
 
     for path in input_paths:
-        original_size = os.path.getsize(path)
         base = os.path.splitext(path)[0]
         temp_docx = base + "_temp.docx"
 
         # convert old doc file to docx
         doc2docx_convert(path,temp_docx)
 
-        # Check size comparison
-        original_size = os.path.getsize(path)
-        converted_size = os.path.getsize(temp_docx)
-
-        if converted_size < 0.5 * original_size:
-            print(f"ERROR: {os.path.basename(path)} shrunk significantly after conversion.")
-            os.remove(temp_docx)
-            raise ValueError(f"Conversion reduced {path} size by more than 50%.")
+        # Check text similarity after conversion of file formats: 
+        # check_text_similarity_after_conversion(original_file_path=path,converted_file_path=temp_docx)
 
         temp_docx_files.append(temp_docx)
         os.remove(path)
@@ -203,7 +244,11 @@ def merge_old_docs_and_convert_to_pdf(input_paths, parent_folder_path, output_fi
 
 def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
     
-    """Convert ODT files to DOCX, merge, then convert to PDF. Stop if size shrinks >50%."""
+    """Convert ODT files to DOCX, merge, then convert to PDF. Stop if size shrinks >50%.
+
+    Raises:
+        ValueError: _description_
+    """
 
     _, output_exists = check_output_exists(parent_folder_path)   
     if output_exists:
@@ -212,7 +257,6 @@ def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
     temp_docx_files = []
 
     for path in input_paths:
-        original_size = os.path.getsize(path)
         base = os.path.splitext(path)[0]
         temp_docx = base + "_temp.docx"
 
@@ -222,14 +266,8 @@ def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
             outputfile=temp_docx
         )
 
-        # Check size comparison
-        original_size = os.path.getsize(path)
-        converted_size = os.path.getsize(temp_docx)
-
-        if converted_size < 0.5 * original_size:
-            print(f"ERROR: {os.path.basename(path)} shrunk significantly after conversion.")
-            os.remove(temp_docx)
-            raise ValueError(f"Conversion reduced {path} size by more than 50%.")
+        # Check text similarity after conversion of file formats
+        check_text_similarity_after_conversion(original_file_path=path,converted_file_path=temp_docx)
 
         temp_docx_files.append(temp_docx)
         os.remove(path)
@@ -240,6 +278,47 @@ def merge_odts_and_convert_to_pdf(input_paths, parent_folder_path, output_file_n
         output_file_name=output_file_name
     )
 
+def merge_rtfs_and_convert_to_pdf(input_paths, parent_folder_path, output_file_name="COMBINED_TEXT_FILE"):
+    """Converts rtf files to docx files and then to pdfs
+    Args:
+        input_paths (_type_): _description_
+        parent_folder_path (_type_): _description_
+        output_file_name (str, optional): _description_. Defaults to "COMBINED_TEXT_FILE".
+    """
+    _, output_exists = check_output_exists(parent_folder_path)   
+    if output_exists:
+        return    
+
+    temp_docx_files = []
+
+    for path in input_paths:
+        #path for docx file
+        original_size = os.path.getsize(path)
+        base = os.path.splitext(path)[0]
+        temp_docx = base + "_temp.docx"
+
+        # convert rtf to docx using spire.Doc
+            # Create a Document instance
+        doc = Document()
+        # Load a sample RTF file
+        doc.LoadFromFile(path)
+
+        # Save the RTF file to a DOCX file
+        doc.SaveToFile(temp_docx, FileFormat.Docx)
+
+        doc.Close()
+
+        # Check text similarity after conversion of file formats
+        check_text_similarity_after_conversion(original_file_path=path,converted_file_path=temp_docx)
+
+        temp_docx_files.append(temp_docx)
+        os.remove(path)
+
+    merge_docx_and_convert_to_pdf(
+        input_paths=temp_docx_files,
+        parent_folder_path=parent_folder_path,
+        output_file_name=output_file_name
+    )
 
 
 def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
@@ -274,7 +353,8 @@ def merge_pdfs(input_paths:str, parent_folder_path:str, output_file_name="COMBIN
         finalize_pdf(output_path)
 
 
-def merge_mixed_formats(docx_files:str, old_doc_files:str, pdf_files:str, txt_files:str, odt_files:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
+
+def merge_mixed_formats(docx_files:str, old_doc_files:str, pdf_files:str, txt_files:str,rtf_files:str, odt_files:str, parent_folder_path:str, output_file_name="COMBINED_TEXT_FILE"):
     """Merge all text files of different file formats
 
     Args:
@@ -289,7 +369,7 @@ def merge_mixed_formats(docx_files:str, old_doc_files:str, pdf_files:str, txt_fi
         return      
     else:
         # Convert everything to docx first, then to pdf
-        merged_docx = Document()
+        merged_docx = docx_Document()
 
         print("\n")
         print("Merging multiple file formats....")
@@ -297,19 +377,23 @@ def merge_mixed_formats(docx_files:str, old_doc_files:str, pdf_files:str, txt_fi
         # Add docx files
         print("TOTAL DOCX FILES",len(docx_files) )
         for docx_file in tqdm(docx_files, total=len(docx_files) ,desc="add docx files' contents into the main doc"):
-            temp_doc = Document(docx_file)
+            temp_doc = docx_Document(docx_file)
             for para in temp_doc.paragraphs:
                 merged_docx.add_paragraph(para.text)
 
-        #TODO: Add old doc files
+        
         print("TOTAL OLD_DOC FILES:", len(old_doc_files) )
         for old_doc_file in tqdm(old_doc_files,total=len(old_doc_files) ,desc="add old_doc_files' contents into the main doc"):
             base_name = os.path.splitext(old_doc_file)[0]
             temp_docx = base_name + "_temp_for_merge.docx"
 
+            # convert to docx
             doc2docx_convert(old_doc_file,temp_docx)
+            
+            # Check text similarity after conversion of file formats: 
+            # check_text_similarity_after_conversion(original_file_path=old_doc_file,converted_file_path=temp_docx)
 
-            old_doc_as_docx = Document(temp_docx)
+            old_doc_as_docx = docx_Document(temp_docx)
             for para in old_doc_as_docx.paragraphs:
                 merged_docx.add_paragraph(para.text)
 
@@ -343,16 +427,52 @@ def merge_mixed_formats(docx_files:str, old_doc_files:str, pdf_files:str, txt_fi
         for odt_file in tqdm(odt_files,total=len(odt_files) ,desc="add odt_files' contents into the main doc"):
             base_name = os.path.splitext(odt_file)[0]
             temp_docx = base_name + "_temp_for_merge.docx"
+
+            # convert to docx
             pypandoc.convert_file(
                 source_file=odt_file,
                 to="docx",
                 outputfile=temp_docx
             )
-            odt_as_docx = Document(temp_docx)
+
+            # Check text similarity after conversion of file formats
+            check_text_similarity_after_conversion(original_file_path=odt_file,converted_file_path=temp_docx)
+            
+
+            odt_as_docx = docx_Document(temp_docx)
             for para in odt_as_docx.paragraphs:
                 merged_docx.add_paragraph(para.text)
             os.remove(odt_file)
 
+        print("TOTAL RTF FILES",len(rtf_files))
+        for rtf_file in tqdm(rtf_files,total=len(rtf_files),desc="add rtf_files' contents into the main doc"):
+            
+            # initialize word
+            #path for docx file
+            original_size = os.path.getsize(rtf_file)
+            base = os.path.splitext(rtf_file)[0]
+            temp_docx = base + "_temp.docx"
+
+            # convert rtf to docx using spire.Doc
+            doc = Document()
+            # Load a sample RTF file
+            doc.LoadFromFile(rtf_file)
+
+            # Save the RTF file to a DOCX file
+            doc.SaveToFile(temp_docx, FileFormat.Docx)
+
+            doc.Close()
+
+            # Check text similarity after conversion of file formats
+            check_text_similarity_after_conversion(original_file_path=rtf_file,converted_file_path=temp_docx)
+
+            rtf_as_docx = docx_Document(temp_docx)
+            for para in rtf_as_docx.paragraphs:
+                merged_docx.add_paragraph(para.text)
+            os.remove(rtf_file)
+
+
+        # convert the final docx into pdf
         os.makedirs(output_dir, exist_ok=True)
         output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
         merged_docx.save(output_docx_path)
