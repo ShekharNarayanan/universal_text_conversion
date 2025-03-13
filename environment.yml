@@ -34,6 +34,7 @@ dependencies:
       - pdfplumber==0.11.4
       - pillow==11.0.0
       - pip==24.3.1
+      - plum-dispatch==1.7.4
       - pycparser==2.22
       - pypdf==5.1.0
       - pypdfium2==4.30.0
@@ -41,6 +42,7 @@ dependencies:
       - pywin32==305
       - setuptools==75.6.0
       - six==1.17.0
+      - spire-doc==13.1.0
       - tqdm==4.67.1
       - typing-extensions==4.12.2
-prefix: C:\Users\narayana\AppData\Local\miniconda3\envs\quote_matching
+
