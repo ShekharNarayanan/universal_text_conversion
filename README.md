@@ -5,7 +5,7 @@ A repository for handling unstructured text documents and streamlining text anal
 1. **Automatic Zip Extraction**  
    - Handles top-level and nested ZIP archives.  
 2. **Combining Different Formats**  
-   - Merge DOCX, ODT, PDF, and TXT files together seamlessly.  
+   - Merge DOC (1997-2003), DOCX, RTF, ODT, PDF, and TXT files together seamlessly.  
 3. **Large File Splitting**  
    - Splits final PDFs if page counts exceed a chosen threshold, to keep them more manageable.  
 4. **Ignore Irrelevant Folders and Corrupt Files**  
