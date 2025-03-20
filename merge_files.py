@@ -11,9 +11,9 @@ from src.data_utils import (
     get_all_text_files_in_folder,
     extract_nested_zip_folders,
     get_all_zipfile_paths,
-    determine_file_format,
-    merge_mixed_formats,
+    determine_file_format
 )
+from src.conversion_utils import merge_mixed_formats
 
 # Start time for tracking how long the script takes to run
 start_time = time.time()
