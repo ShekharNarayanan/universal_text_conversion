@@ -13,6 +13,8 @@ dependencies:
   - pandoc=3.6.3
   - pypandoc=1.15
   - python=3.10.16
+  - python_abi=3.10
+  - pywin32=307
   - tk=8.6.13
   - tzdata=2025a
   - ucrt=10.0.22621.0
@@ -39,10 +41,9 @@ dependencies:
       - pypdf==5.1.0
       - pypdfium2==4.30.0
       - python-docx==1.1.2
-      - pywin32==305
       - setuptools==75.6.0
       - six==1.17.0
       - spire-doc==13.1.0
       - tqdm==4.67.1
       - typing-extensions==4.12.2
-
+prefix: C:\Users\narayana\AppData\Local\miniconda3\envs\quote_matching
