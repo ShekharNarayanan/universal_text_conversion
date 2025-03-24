@@ -192,15 +192,109 @@ def _old_docs_to_docx(old_doc_files: str):
             os.remove(old_doc_file)
 
         return converted_docx
+    
+def _pdf_to_docx(pdf_files: str):
+    """Converts pdf files to docx
 
+    Args:
+        pdf_files (str): paths of pdf files
+    """
 
-def merge_mixed_formats(
-    docx_files: str,
-    old_doc_files: str,
+    if not pdf_files:
+        return
+    else:
+        for pdf_file in tqdm(
+                    pdf_files,
+                    total=len(pdf_files),
+                    desc="converting pdfs to docx",
+                ):
+                    try:
+                        # initialize docx
+                        docx_for_pdfs = docx_Document()
+                        with pdfplumber.open(pdf_file) as pdf:
+                            for page in pdf.pages:
+                                text = page.extract_text() or ""
+                                for line in text.split("\n"):
+                                    docx_for_pdfs.add_paragraph(line)
+
+                        # save converted docx file
+                        base_name = os.path.splitext(pdf_file)[0]
+                        converted_docx = base_name + "_temp_for_merge.docx"
+                        docx_for_pdfs.save(converted_docx)  
+
+                        # remove original pdf file
+                        os.remove(pdf_file)
+                    except Exception as e:
+                        # Optionally handle other exceptions
+                        print(
+                            f"Unexpected error reading {pdf_file}: {e}.\n Skipping to next pdf."
+                        )
+                        continue
+
+def _txt_to_docx(txt_files: str):
+    """Converts txt files to docx
+
+    Args:
+        txt_files (str): paths of txt files
+    """
+    if not txt_files:
+        return
+    else:
+        for txt_file in tqdm(
+                    txt_files,
+                    total=len(txt_files),
+                    desc="add txt_files' contents into the main doc",
+                ):
+                    docx_for_txt_files = docx_Document()
+                    with open(txt_file, "r", encoding="utf-8", errors="replace") as f:
+                        for line in f:
+                            docx_for_txt_files.add_paragraph(line.strip())
+
+                        # save converted docx file
+                        base_name = os.path.splitext(txt_file)[0]
+                        converted_docx = base_name + "_temp_for_merge.docx"
+                        docx_for_txt_files.save(converted_docx)
+
+                        # remove original txt file
+                        # os.remove(txt_file)
+
+def convert_evertything_to_docx(old_doc_files: str,
     pdf_files: str,
     txt_files: str,
     rtf_files: str,
-    odt_files: str,
+    odt_files: str
+    ):
+    print("Converting all files to docx format...")
+    # Convert everything to docx
+    print("TOTAL OLD_DOC FILES:", len(old_doc_files))
+    if len(old_doc_files) > 0:
+        # save all converted docx files
+        _old_docs_to_docx(old_doc_files)
+
+    print("TOTAL ODT FILES:", len(odt_files))
+    if len(odt_files) > 0:
+        # save all converted docx files
+        _odts_to_docx(odt_files)
+
+    print("TOTAL RTF FILES:", len(rtf_files))
+    if len(rtf_files) > 0:
+        # save all converted docx files
+        _rtf_to_docx(rtf_files)
+
+    # Convert pdfs to docx and save        
+    print("TOTAL PDF FILES:", len(pdf_files))
+    if len(pdf_files) > 0:
+        # save all converted docx files
+        _pdf_to_docx(pdf_files)
+
+    print("TOTAL TXT FILES:", len(txt_files))
+    if len(txt_files) > 0:
+        _txt_to_docx(txt_files)
+
+
+
+def combine_docx_files_as_pdf(
+    docx_files: str,
     parent_folder_path: str,
     output_file_name="COMBINED_TEXT_FILE",
 ):
@@ -217,97 +311,18 @@ def merge_mixed_formats(
     if output_exists:
         return
     else:
-        # Convert everything to docx first, then to pdf
+        # Initialize empty docx which will store all the text
         merged_docx = docx_Document()
-
-        print("\n")
-        print("Merging multiple file formats....")
-
-        # Add docx files' text
-        print("TOTAL DOCX FILES", len(docx_files))
+        # Add text to the empty docx
+        print("TOTAL DOCX FILES TO MERGE", len(docx_files))
         for docx_file in tqdm(
             docx_files,
             total=len(docx_files),
-            desc="add docx files' contents into the main doc",
+            desc="adding docx files' contents into the main doc",
         ):
             # add text to the main doc
             temp_docx = docx_Document(docx_file)
             for para in temp_docx.paragraphs:
-                merged_docx.add_paragraph(para.text)
-
-        # Add old doc files' text
-        print("TOTAL OLD_DOC FILES:", len(old_doc_files))
-
-        if len(old_doc_files) > 0:
-            # get path of converted docx file
-            converted_docx_path = _old_docs_to_docx(old_doc_files)
-
-            # open docx file
-            old_doc_as_docx = docx_Document(converted_docx_path)
-
-            # add text to the main doc
-            print("Adding converted data to main doc")
-            for para in old_doc_as_docx.paragraphs:
-                merged_docx.add_paragraph(para.text)
-
-        # Add PDFs’ text
-        print("TOTAL PDF FILES:", len(pdf_files))
-        if len(pdf_files) > 0:
-            for pdf_file in tqdm(
-                pdf_files,
-                total=len(pdf_files),
-                desc="add pdf files' contents into the main doc",
-            ):
-                try:
-                    with pdfplumber.open(pdf_file) as pdf:
-                        for page in pdf.pages:
-                            text = page.extract_text() or ""
-                            for line in text.split("\n"):
-                                merged_docx.add_paragraph(line)
-                except Exception as e:
-                    # Optionally handle other exceptions
-                    print(
-                        f"Unexpected error reading {pdf_file}: {e}.\n Skipping to next pdf."
-                    )
-                    continue
-
-        # Add TXT files
-        print("TOTAL TXT FILES:", len(txt_files))
-        if len(txt_files) > 0:
-            for txt_file in tqdm(
-                txt_files,
-                total=len(txt_files),
-                desc="add txt_files' contents into the main doc",
-            ):
-                with open(txt_file, "r", encoding="utf-8", errors="replace") as f:
-                    for line in f:
-                        merged_docx.add_paragraph(line.strip())
-
-        # Add ODT files content
-        print("TOTAL ODT FILES:", len(odt_files))
-
-        if len(odt_files) > 0:
-            # get path of converted docx file
-            converted_docx_path = _odts_to_docx(odt_files)
-
-            # add text to the main doc
-            print("Adding converted data to main doc")
-            odt_as_docx = docx_Document(converted_docx_path)
-            for para in odt_as_docx.paragraphs:
-                merged_docx.add_paragraph(para.text)
-
-        # Add rtf text files content
-        print("TOTAL RTF FILES", len(rtf_files))
-        if len(rtf_files) > 0:
-            # get path of converted docx file
-            converted_docx_path = _rtf_to_docx(rtf_files)
-
-            # open docx file
-            rtf_as_docx = docx_Document(converted_docx_path)
-
-            # add text to the main doc
-            print("Adding converted data to main doc")
-            for para in rtf_as_docx.paragraphs:
                 merged_docx.add_paragraph(para.text)
 
         # convert the final docx into pdf
@@ -318,7 +333,7 @@ def merge_mixed_formats(
         # Convert docx to pdf and remove docx
         pdf_path = _docx_to_pdf(output_docx_path)
         os.remove(output_docx_path)
-        print(f"Mixed files merged and converted to PDF: {pdf_path}")
+        print(f"Files merged and converted to PDF: {os.path.splitext(pdf_path)[0]}")
 
         # Check page count and split if large
         _finalize_pdf(pdf_path)
