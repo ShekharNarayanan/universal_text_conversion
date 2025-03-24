@@ -4,20 +4,9 @@ Data utilities script. Contains functions concerning extraction of all text file
 """
 
 import os
-from docx import (
-    Document as docx_Document,
-)  # we import the class Document() from docx and spire, so we differentiate them here
-from pypdf import PdfWriter, PdfReader
-import pdfplumber
 import zipfile
-from docx2pdf import convert as docx2pdf_convert
 import re
-import pypandoc
-from tqdm import tqdm
-from doc2docx import convert as doc2docx_convert
-from spire.doc import *
-from spire.doc.common import *
-from difflib import SequenceMatcher
+
 
 
 # set up path vars
