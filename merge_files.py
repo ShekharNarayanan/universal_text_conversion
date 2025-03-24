@@ -11,9 +11,9 @@ from src.data_utils import (
     get_all_text_files_in_folder,
     extract_nested_zip_folders,
     get_all_zipfile_paths,
-    determine_file_format
+    determine_file_format,
 )
-from src.conversion_utils import merge_mixed_formats
+from src.conversion_utils import convert_evertything_to_docx, combine_docx_files_as_pdf
 
 # Start time for tracking how long the script takes to run
 start_time = time.time()
@@ -28,25 +28,30 @@ folders_to_ignore = ["literature", "__MACOSX"]
 included_file_formats = ["pdf", "txt", "odt", "docx", "doc", "rtf"]
 
 # extract info from all zipped folders
-for path_index, path in enumerate(all_folder_paths):
-    # check for top level zip files
+extracted_folders = []
+for path in all_folder_paths:
+    print(path)
+    # If it's a top-level ZIP, extract it, and then use its extracted folder path in place.
     if os.path.isfile(path) and path.lower().endswith(".zip"):
-        print("Extracting top-level zip file", path)
-        extract_nested_zip_folders(path, toFolder=os.path.splitext(path)[0])
+        print("Extracting top-level zip file:", path)
+        extracted_folder = os.path.splitext(path)[0]
+        extract_nested_zip_folders(path, toFolder=extracted_folder)
 
-        # remove the folder path related to the zipped file
-        # and add the unzipped folder path in its place
-        all_folder_paths.pop(path_index)
-        all_folder_paths.append(path.split(".")[0])
+        # Add the new (unzipped) folder to our fresh list
+        extracted_folders.append(extracted_folder)
 
-        continue  # move on to the next folder_path in the list
+    else:
+        # Not a ZIP → presumably a directory. Check whether that directory has any zipped files.
+        zip_path = get_all_zipfile_paths(path)
+        if zip_path is not None:
+            print("Extracting nested zip inside:\n", path)
+            extract_nested_zip_folders(zippedFile=zip_path, toFolder=path)
 
-    # Otherwise assume it's a directory and get zips inside *that* directory:
-    zip_path = get_all_zipfile_paths(path)
-    if zip_path is not None:
-        print("Extracting nested zip inside", path)
-        extract_nested_zip_folders(zippedFile=zip_path, toFolder=path)
+        # Either way, add this folder to the new list
+        extracted_folders.append(path)
 
+# overwrite `all_folder_paths` with the fresh list (that has replaced ZIP paths).
+all_folder_paths = extracted_folders
 
 # loop through all folders and merge text files
 for parent_folder_path in all_folder_paths:
@@ -69,138 +74,36 @@ for parent_folder_path in all_folder_paths:
         file_paths
     )
 
-    # check for file formats
-    docx_files = [f for f in file_paths if f.lower().endswith(".docx")]
+    # check for file formats before conversion
     old_doc_files = [f for f in file_paths if f.lower().endswith(".doc")]
     odt_files = [f for f in file_paths if f.lower().endswith(".odt")]
     pdf_files = [f for f in file_paths if f.lower().endswith(".pdf")]
     txt_files = [f for f in file_paths if f.lower().endswith(".txt")]
     rtf_files = [f for f in file_paths if f.lower().endswith(".rtf")]
 
-    # merge files based on the formats
-    if (
-        has_docx
-        and not has_pdf
-        and not has_txt
-        and not has_odt
-        and not has_old_doc
-        and not has_rtf
-    ):
-        merge_mixed_formats(
-            docx_files=docx_files,
-            old_doc_files=[],
-            pdf_files=[],
-            txt_files=[],
-            rtf_files=[],
-            odt_files=[],
-            parent_folder_path=parent_folder_path,
-            output_file_name="COMBINED_TEXT_FILE",
-        )
+    # convert all files to docx format
+    convert_evertything_to_docx(
+        old_doc_files=old_doc_files,
+        odt_files=odt_files,
+        pdf_files=pdf_files,
+        txt_files=txt_files,
+        rtf_files=rtf_files,
+    )
 
-    elif (
-        has_old_doc
-        and not has_docx
-        and not has_pdf
-        and not has_txt
-        and not has_odt
-        and not has_rtf
-    ):
-        merge_mixed_formats(
-            docx_files=[],
-            old_doc_files=old_doc_files,
-            pdf_files=[],
-            txt_files=[],
-            rtf_files=[],
-            odt_files=[],
-            parent_folder_path=parent_folder_path,
-            output_file_name="COMBINED_TEXT_FILE",
-        )
-    elif (
-        has_odt
-        and not has_pdf
-        and not has_txt
-        and not has_docx
-        and not has_old_doc
-        and not has_rtf
-    ):
-        merge_mixed_formats(
-            docx_files=[],
-            old_doc_files=[],
-            pdf_files=[],
-            txt_files=[],
-            rtf_files=[],
-            odt_files=odt_files,
-            parent_folder_path=parent_folder_path,
-            output_file_name="COMBINED_TEXT_FILE",
-        )
+    # get paths for all docx files after conversion
+    file_paths = get_all_text_files_in_folder(
+        parent_folder_path,
+        folders_to_ignore=folders_to_ignore,
+        included_file_formats=included_file_formats,
+    )
 
-    elif (
-        has_pdf
-        and not has_docx
-        and not has_txt
-        and not has_odt
-        and not has_old_doc
-        and not has_rtf
-    ):
-        merge_mixed_formats(
-            docx_files=[],
-            old_doc_files=[],
-            pdf_files=pdf_files,
-            txt_files=[],
-            rtf_files=[],
-            odt_files=[],
-            parent_folder_path=parent_folder_path,
-            output_file_name="COMBINED_TEXT_FILE",
-        )
+    all_docx_files = [f for f in file_paths if f.lower().endswith(".docx")]
 
-    elif (
-        has_rtf
-        and not has_pdf
-        and not has_docx
-        and not has_txt
-        and not has_odt
-        and not has_old_doc
-    ):
-        merge_mixed_formats(
-            docx_files=[],
-            old_doc_files=[],
-            pdf_files=[],
-            txt_files=[],
-            rtf_files=rtf_files,
-            odt_files=[],
-            parent_folder_path=parent_folder_path,
-            output_file_name="COMBINED_TEXT_FILE",
-        )
-
-    elif (
-        has_txt
-        and not has_docx
-        and not has_pdf
-        and not has_odt
-        and not has_old_doc
-        and not has_rtf
-    ):
-        merge_mixed_formats(
-            docx_files=[],
-            old_doc_files=[],
-            pdf_files=[],
-            txt_files=txt_files,
-            rtf_files=[],
-            odt_files=[],
-            parent_folder_path=parent_folder_path,
-            output_file_name="COMBINED_TEXT_FILE",
-        )
-    else:
-        merge_mixed_formats(
-            docx_files=docx_files,
-            old_doc_files=old_doc_files,
-            pdf_files=pdf_files,
-            txt_files=txt_files,
-            rtf_files=rtf_files,
-            odt_files=odt_files,
-            parent_folder_path=parent_folder_path,
-            output_file_name="COMBINED_TEXT_FILE",
-        )
+    # combine all docx files into a single pdf file
+    combine_docx_files_as_pdf(
+        docx_files=all_docx_files,
+        parent_folder_path=parent_folder_path,
+    )
 
 end_time = time.time()
 
