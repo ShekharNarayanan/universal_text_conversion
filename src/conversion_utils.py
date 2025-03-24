@@ -18,6 +18,30 @@ from spire.doc import *
 from spire.doc.common import *
 from difflib import SequenceMatcher
 from src.data_utils import _check_output_exists
+import win32com.client as win32
+
+# clear pywin cache to avoid errors
+def dispatch(app_name:str):
+    try:
+        from win32com import client
+        app = client.gencache.EnsureDispatch(app_name)
+    except AttributeError:
+        # Corner case dependencies.
+        import os
+        import re
+        import sys
+        import shutil
+        # Remove cache and try again.
+        MODULE_LIST = [m.__name__ for m in sys.modules.values()]
+        for module in MODULE_LIST:
+            if re.match(r'win32com\.gen_py\..+', module):
+                del sys.modules[module]
+        shutil.rmtree(os.path.join(os.environ.get('LOCALAPPDATA'), 'Temp', 'gen_py'))
+        from win32com import client
+        app = client.gencache.EnsureDispatch(app_name)
+    return app
+
+dispatch(app_name='Word.Application')
 
 
 def _extract_text(file_path: str) -> str:
@@ -26,6 +50,8 @@ def _extract_text(file_path: str) -> str:
     Return a single string with unnecessary whitespace removed.
     """
     raw_text = pypandoc.convert_file(file_path, to="plain")
+    # Normalize further: remove punctuation and special chars
+    raw_text = re.sub(r"[^\w\s]", "", raw_text)
     return " ".join(raw_text.split())
 
 
@@ -257,18 +283,18 @@ def merge_mixed_formats(
                     for line in f:
                         merged_docx.add_paragraph(line.strip())
 
-            # Add ODT files content
-            print("TOTAL ODT FILES:", len(odt_files))
+        # Add ODT files content
+        print("TOTAL ODT FILES:", len(odt_files))
 
-            if len(odt_files) > 0:
-                # get path of converted docx file
-                converted_docx_path = _odts_to_docx(odt_files)
+        if len(odt_files) > 0:
+            # get path of converted docx file
+            converted_docx_path = _odts_to_docx(odt_files)
 
-                # add text to the main doc
-                print("Adding converted data to main doc")
-                odt_as_docx = docx_Document(converted_docx_path)
-                for para in odt_as_docx.paragraphs:
-                    merged_docx.add_paragraph(para.text)
+            # add text to the main doc
+            print("Adding converted data to main doc")
+            odt_as_docx = docx_Document(converted_docx_path)
+            for para in odt_as_docx.paragraphs:
+                merged_docx.add_paragraph(para.text)
 
         # Add rtf text files content
         print("TOTAL RTF FILES", len(rtf_files))
