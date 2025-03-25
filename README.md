@@ -18,7 +18,7 @@ Make sure you have a suitable version of [Python 3.x](https://www.python.org/dow
   Any version after 3.6 recommended.
 
 ### 2. Install miniconda (Recommended).
-Install the miniconda package manager: [Conda](https://docs.conda.io/en/latest/miniconda.html)
+Install the miniconda package manager based on your operating system: [Conda](https://repo.anaconda.com/miniconda/)
 
 ### 3. Install Git
 If you do not have Git installed, follow these steps:
