@@ -2,10 +2,13 @@
 Conversion utilities script. Contains functions concerning conversion of file formats.
 
 """
+
 import os
 from docx import (
     Document as docx_Document,
 )  # we import the class Document() from docx and spire, so we differentiate them here
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.shared import Pt
 from pypdf import PdfWriter, PdfReader
 import pdfplumber
 import zipfile
@@ -20,10 +23,12 @@ from difflib import SequenceMatcher
 from src.data_utils import _check_output_exists
 import win32com.client as win32
 
+
 # clear pywin cache to avoid errors
-def dispatch(app_name:str):
+def dispatch(app_name: str):
     try:
         from win32com import client
+
         app = client.gencache.EnsureDispatch(app_name)
     except AttributeError:
         # Corner case dependencies.
@@ -31,17 +36,20 @@ def dispatch(app_name:str):
         import re
         import sys
         import shutil
+
         # Remove cache and try again.
         MODULE_LIST = [m.__name__ for m in sys.modules.values()]
         for module in MODULE_LIST:
-            if re.match(r'win32com\.gen_py\..+', module):
+            if re.match(r"win32com\.gen_py\..+", module):
                 del sys.modules[module]
-        shutil.rmtree(os.path.join(os.environ.get('LOCALAPPDATA'), 'Temp', 'gen_py'))
+        shutil.rmtree(os.path.join(os.environ.get("LOCALAPPDATA"), "Temp", "gen_py"))
         from win32com import client
+
         app = client.gencache.EnsureDispatch(app_name)
     return app
 
-dispatch(app_name='Word.Application')
+
+dispatch(app_name="Word.Application")
 
 
 def _extract_text(file_path: str) -> str:
@@ -53,6 +61,47 @@ def _extract_text(file_path: str) -> str:
     # Normalize further: remove punctuation and special chars
     raw_text = re.sub(r"[^\w\s]", "", raw_text)
     return " ".join(raw_text.split())
+
+
+def _add_title_to_docx(temp_docx_path:str, file_index=1):
+    """
+    Add title to the docx file. Title is a combination of file name and file index.
+    Args:
+        temp_docx_path (str): path of the temp docx file
+        file_index (int): index of the file being processed
+    """
+    # title prefix
+    prefix = str(file_index + 1)
+
+    # title suffix
+    suffix = os.path.splitext(os.path.basename(temp_docx_path))[0]
+    suffix = suffix.split("_temp")[0]
+    # extrct title suffix
+    title_text =  prefix + '_' + suffix
+
+    # initialize as doc
+    doc = docx_Document(temp_docx_path)
+
+    # If there's at least one paragraph, check if the first one already has title_text
+    if doc.paragraphs and doc.paragraphs[0].text.strip() == title_text:
+        # The title is already there, so do nothing
+        return
+
+    if doc.paragraphs:
+        # Insert a new paragraph BEFORE the first existing paragraph
+        first_paragraph = doc.paragraphs[0]
+        title_paragraph = first_paragraph.insert_paragraph_before(title_text)
+    else:
+        # If the doc is somehow empty, just add a paragraph at the end
+        title_paragraph = doc.add_paragraph(title_text)
+
+    # Style the paragraph: center alignment, bigger font, bold
+    title_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for run in title_paragraph.runs:
+        run.bold = True
+        run.font.size = Pt(16)  # adjust font size as you like
+
+    doc.save(temp_docx_path)
 
 
 def _check_text_similarity_after_conversion(
@@ -67,7 +116,7 @@ def _check_text_similarity_after_conversion(
 
     NOTE: Will not check similarity between old and new docx files as the method to do that is redundant-
     no reasonable way to access raw text from it and compare it the text in docx.
-    (We will have to use the doc to docx conversion library to extract the text, so similarity is bound to be the same )
+    (We will have to use the doc to docx conversion library to extract the text, so similarity is bound to be the same)
     """
 
     if os.path.splitext(original_file_path)[1].lower().lstrip(".") == "doc":
@@ -103,10 +152,12 @@ def _rtf_to_docx(rtf_files: str):
     if not rtf_files:
         return
     else:
-        for rtf_file in tqdm(
-            rtf_files,
-            total=len(rtf_files),
-            desc="Converting all rtf files into docx",
+        for i, rtf_file in enumerate(
+            tqdm(
+                rtf_files,
+                total=len(rtf_files),
+                desc="Converting all rtf files into docx",
+            )
         ):
             # initialize word
             # path for docx file
@@ -115,18 +166,22 @@ def _rtf_to_docx(rtf_files: str):
 
             # convert rtf to docx using spire.Doc
             doc = Document()
-            # Load a sample RTF file
+
+            # Load a RTF file
             doc.LoadFromFile(rtf_file)
 
             # Save the RTF file to a DOCX file
             doc.SaveToFile(converted_docx, FileFormat.Docx)
-
             doc.Close()
 
             # Check text similarity after conversion of file formats
             _check_text_similarity_after_conversion(
                 original_file_path=rtf_file, converted_file_path=converted_docx
             )
+
+            # Add title to the docx file
+            _add_title_to_docx(converted_docx_path=converted_docx, file_index=i)
+
             os.remove(rtf_file)
 
         return converted_docx
@@ -144,8 +199,12 @@ def _odts_to_docx(odt_files: str):
     if not odt_files:
         return
     else:
-        for odt_file in tqdm(
-            odt_files, total=len(odt_files), desc="Converting all odt files into docx"
+        for i, odt_file in enumerate(
+            tqdm(
+                odt_files,
+                total=len(odt_files),
+                desc="Converting all odt files into docx",
+            )
         ):
             base_name = os.path.splitext(odt_file)[0]
             converted_docx = base_name + "_temp_for_merge.docx"
@@ -159,6 +218,9 @@ def _odts_to_docx(odt_files: str):
             _check_text_similarity_after_conversion(
                 original_file_path=odt_file, converted_file_path=converted_docx
             )
+
+            # Add title to the docx file
+            _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
             # remove odt file
             os.remove(odt_file)
@@ -177,10 +239,12 @@ def _old_docs_to_docx(old_doc_files: str):
     if not old_doc_files:
         return
     else:
-        for old_doc_file in tqdm(
-            old_doc_files,
-            total=len(old_doc_files),
-            desc="Converting all old_doc_files into docx",
+        for i, old_doc_file in enumerate(
+            tqdm(
+                old_doc_files,
+                total=len(old_doc_files),
+                desc="Converting all old_doc_files into docx",
+            )
         ):
             base_name = os.path.splitext(old_doc_file)[0]
             converted_docx = base_name + "_temp_for_merge.docx"
@@ -188,11 +252,15 @@ def _old_docs_to_docx(old_doc_files: str):
             # convert to docx
             doc2docx_convert(old_doc_file, converted_docx)
 
+            # Add title to the docx file
+            _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
+
             # remove old doc file
             os.remove(old_doc_file)
 
         return converted_docx
-    
+
+
 def _pdf_to_docx(pdf_files: str):
     """Converts pdf files to docx
 
@@ -203,33 +271,39 @@ def _pdf_to_docx(pdf_files: str):
     if not pdf_files:
         return
     else:
-        for pdf_file in tqdm(
-                    pdf_files,
-                    total=len(pdf_files),
-                    desc="converting pdfs to docx",
-                ):
-                    try:
-                        # initialize docx
-                        docx_for_pdfs = docx_Document()
-                        with pdfplumber.open(pdf_file) as pdf:
-                            for page in pdf.pages:
-                                text = page.extract_text() or ""
-                                for line in text.split("\n"):
-                                    docx_for_pdfs.add_paragraph(line)
+        for i, pdf_file in enumerate(
+            tqdm(
+                pdf_files,
+                total=len(pdf_files),
+                desc="converting pdfs to docx",
+            )
+        ):
+            try:
+                # initialize docx
+                docx_for_pdfs = docx_Document()
+                with pdfplumber.open(pdf_file) as pdf:
+                    for page in pdf.pages:
+                        text = page.extract_text() or ""
+                        for line in text.split("\n"):
+                            docx_for_pdfs.add_paragraph(line)
 
-                        # save converted docx file
-                        base_name = os.path.splitext(pdf_file)[0]
-                        converted_docx = base_name + "_temp_for_merge.docx"
-                        docx_for_pdfs.save(converted_docx)  
+                # save converted docx file
+                base_name = os.path.splitext(pdf_file)[0]
+                converted_docx = base_name + "_temp_for_merge.docx"
+                docx_for_pdfs.save(converted_docx)
 
-                        # remove original pdf file
-                        os.remove(pdf_file)
-                    except Exception as e:
-                        # Optionally handle other exceptions
-                        print(
-                            f"Unexpected error reading {pdf_file}: {e}.\n Skipping to next pdf."
-                        )
-                        continue
+                # Add title to the docx file
+                _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
+
+                # remove original pdf file
+                os.remove(pdf_file)
+            except Exception as e:
+                # Optionally handle other exceptions
+                print(
+                    f"Unexpected error reading {pdf_file}: {e}.\n Skipping to next pdf."
+                )
+                continue
+
 
 def _txt_to_docx(txt_files: str):
     """Converts txt files to docx
@@ -240,30 +314,33 @@ def _txt_to_docx(txt_files: str):
     if not txt_files:
         return
     else:
-        for txt_file in tqdm(
-                    txt_files,
-                    total=len(txt_files),
-                    desc="add txt_files' contents into the main doc",
-                ):
-                    docx_for_txt_files = docx_Document()
-                    with open(txt_file, "r", encoding="utf-8", errors="replace") as f:
-                        for line in f:
-                            docx_for_txt_files.add_paragraph(line.strip())
+        for i, txt_file in enumerate(
+            tqdm(
+                txt_files,
+                total=len(txt_files),
+                desc="add txt_files' contents into the main doc",
+            )
+        ):
+            docx_for_txt_files = docx_Document()
+            with open(txt_file, "r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    docx_for_txt_files.add_paragraph(line.strip())
 
-                        # save converted docx file
-                        base_name = os.path.splitext(txt_file)[0]
-                        converted_docx = base_name + "_temp_for_merge.docx"
-                        docx_for_txt_files.save(converted_docx)
+                # save converted docx file
+                base_name = os.path.splitext(txt_file)[0]
+                converted_docx = base_name + "_temp_for_merge.docx"
+                docx_for_txt_files.save(converted_docx)
 
-                        # remove original txt file
-                        # os.remove(txt_file)
+                # Add title to the docx file
+                _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
-def convert_evertything_to_docx(old_doc_files: str,
-    pdf_files: str,
-    txt_files: str,
-    rtf_files: str,
-    odt_files: str
-    ):
+                # remove original txt file
+                # os.remove(txt_file)
+
+
+def convert_evertything_to_docx(
+    old_doc_files: str, pdf_files: str, txt_files: str, rtf_files: str, odt_files: str
+):
     print("Converting all files to docx format...")
     # Convert everything to docx
     print("TOTAL OLD_DOC FILES:", len(old_doc_files))
@@ -281,7 +358,7 @@ def convert_evertything_to_docx(old_doc_files: str,
         # save all converted docx files
         _rtf_to_docx(rtf_files)
 
-    # Convert pdfs to docx and save        
+    # Convert pdfs to docx and save
     print("TOTAL PDF FILES:", len(pdf_files))
     if len(pdf_files) > 0:
         # save all converted docx files
@@ -290,7 +367,6 @@ def convert_evertything_to_docx(old_doc_files: str,
     print("TOTAL TXT FILES:", len(txt_files))
     if len(txt_files) > 0:
         _txt_to_docx(txt_files)
-
 
 
 def combine_docx_files_as_pdf(
@@ -349,7 +425,7 @@ def _docx_to_pdf(docx_path: str):
     Returns:
         str: path of converted pdf file
     """
-    pdf_path = docx_path.replace(".docx", ".pdf")
+    pdf_path = docx_path.replace(".docx", ".pdf")    
     print("Converting to pdf...")
     docx2pdf_convert(docx_path, pdf_path)
     return pdf_path
