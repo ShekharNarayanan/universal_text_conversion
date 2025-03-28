@@ -8,7 +8,6 @@ import zipfile
 import re
 
 
-
 # set up path vars
 input_data_path = r"data/input"
 output_data_path = r"data/output"
