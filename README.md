@@ -1,5 +1,5 @@
 # Universal Text Conversion :sparkles:
-A repository for handling unstructured virtually **_all_** types text documents and converting them into docx or pdfs. Essentially parses through several nested folders (zipped or otherwise) to access all the text files and convert them to pdf. Used for the Department of Organization Studies.
+A repository for handling virtually **_all_** types unstructured text documents and converting them into docx or pdfs. Essentially parses through several nested folders (zipped or otherwise) to access all the text files and convert them to pdf. Used for the Department of Organization Studies.
 
 **NOTE: Script functionalities are limited to Windows. Reliability of conversion is strictly based on third-party libraries used.**
 
