@@ -32,7 +32,7 @@ Go to a desired folder location in your PC and open git bash. This can be done b
 
  ### 1. Clone the Repository
 ```bash
-   git clone https://gitlab.uvt.nl/tsb-rst/quote_matching.git
+   git clone https://gitlab.uvt.nl/tsb-rst/universal_text_conversion.git
 ```
 You can now close the git bash terminal. 
 
