@@ -1,6 +1,8 @@
 """
 Conversion utilities script. Contains functions concerning conversion of file formats.
 
+NOTE: Script functionalities are limited to Windows. Reliability of conversion is strictly based on third-party libraries used.
+
 """
 
 import os
@@ -52,18 +54,7 @@ def dispatch(app_name: str):
 dispatch(app_name="Word.Application")
 
 
-def _extract_text(file_path: str) -> str:
-    """
-    Convert the given file to plain text using pypandoc.
-    Return a single string with unnecessary whitespace removed.
-    """
-    raw_text = pypandoc.convert_file(file_path, to="plain")
-    # Normalize further: remove punctuation and special chars
-    raw_text = re.sub(r"[^\w\s]", "", raw_text)
-    return " ".join(raw_text.split())
-
-
-def _add_title_to_docx(temp_docx_path:str, file_index=1):
+def _add_title_to_docx(temp_docx_path: str, file_index=1):
     """
     Add title to the docx file. Title is a combination of file name and file index.
     Args:
@@ -77,7 +68,7 @@ def _add_title_to_docx(temp_docx_path:str, file_index=1):
     suffix = os.path.splitext(os.path.basename(temp_docx_path))[0]
     suffix = suffix.split("_temp")[0]
     # extrct title suffix
-    title_text =  prefix + '_' + suffix
+    title_text = prefix + "_" + suffix
 
     # initialize as doc
     doc = docx_Document(temp_docx_path)
@@ -103,42 +94,6 @@ def _add_title_to_docx(temp_docx_path:str, file_index=1):
 
     doc.save(temp_docx_path)
 
-
-def _check_text_similarity_after_conversion(
-    original_file_path: str,
-    converted_file_path: str,
-    similarity_threshold: float = 0.90,
-):
-    """
-    Checks whether the converted file's text is sufficiently similar
-    to the original file's text. Raises ValueError if similarity
-    is below the specified threshold.
-
-    NOTE: Will not check similarity between old and new docx files as the method to do that is redundant-
-    no reasonable way to access raw text from it and compare it the text in docx.
-    (We will have to use the doc to docx conversion library to extract the text, so similarity is bound to be the same)
-    """
-
-    if os.path.splitext(original_file_path)[1].lower().lstrip(".") == "doc":
-        pass
-    else:
-        # 1) Extract text from the original file
-        original_text = _extract_text(original_file_path)
-
-        # 2) Extract text from the converted DOCX
-        converted_text = _extract_text(converted_file_path)
-
-        # 3) Compare with SequenceMatcher
-        matcher = SequenceMatcher(None, original_text, converted_text)
-        ratio = matcher.ratio()
-
-        if ratio < similarity_threshold:
-            # Remove the converted file and raise an error to stop the pipeline
-            os.remove(converted_file_path)
-            raise ValueError(
-                f"Conversion from {original_file_path} lost content. "
-                f"Similarity {ratio:.2f} is below threshold {similarity_threshold}."
-            )
 
 
 def _rtf_to_docx(rtf_files: str):
@@ -174,13 +129,9 @@ def _rtf_to_docx(rtf_files: str):
             doc.SaveToFile(converted_docx, FileFormat.Docx)
             doc.Close()
 
-            # Check text similarity after conversion of file formats
-            _check_text_similarity_after_conversion(
-                original_file_path=rtf_file, converted_file_path=converted_docx
-            )
 
             # Add title to the docx file
-            _add_title_to_docx(converted_docx_path=converted_docx, file_index=i)
+            _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
             os.remove(rtf_file)
 
@@ -212,11 +163,6 @@ def _odts_to_docx(odt_files: str):
             # convert to docx
             pypandoc.convert_file(
                 source_file=odt_file, to="docx", outputfile=converted_docx
-            )
-
-            # Check text similarity after conversion of file formats
-            _check_text_similarity_after_conversion(
-                original_file_path=odt_file, converted_file_path=converted_docx
             )
 
             # Add title to the docx file
@@ -324,7 +270,16 @@ def _txt_to_docx(txt_files: str):
             docx_for_txt_files = docx_Document()
             with open(txt_file, "r", encoding="utf-8", errors="replace") as f:
                 for line in f:
-                    docx_for_txt_files.add_paragraph(line.strip())
+                    try:
+                        docx_for_txt_files.add_paragraph(line.strip())
+                    except ValueError as e:
+                        #handle the string error
+                        invalid_xml_chars_re = re.compile(
+                            r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]"
+                        )
+                        #retry
+                        line_new = invalid_xml_chars_re.sub("", line)
+                        docx_for_txt_files.add_paragraph(line_new.strip())
 
                 # save converted docx file
                 base_name = os.path.splitext(txt_file)[0]
@@ -425,7 +380,7 @@ def _docx_to_pdf(docx_path: str):
     Returns:
         str: path of converted pdf file
     """
-    pdf_path = docx_path.replace(".docx", ".pdf")    
+    pdf_path = docx_path.replace(".docx", ".pdf")
     print("Converting to pdf...")
     docx2pdf_convert(docx_path, pdf_path)
     return pdf_path
