@@ -1,6 +1,8 @@
 # QUOTE_MATCHING :sparkles:
 A repository for handling unstructured text documents and streamlining text analysis. Essentially parses through several nested folders (zipped or otherwise) to access all the text files and convert them to pdf. Used for the Department of Organization Studies.
 
+**NOTE: Script functionalities are limited to Windows. Reliability of conversion is strictly based on third-party libraries used.**
+
 ## :zap: Features
 1. **Automatic Zip Extraction**  
    - Handles top-level and nested ZIP archives.  
