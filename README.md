@@ -50,13 +50,13 @@ You can now close the git bash terminal.
 
 **The step below has to be done everytime you wish to run the scripts as it activates the environment!**
 
-        conda activate quote_matching
+        conda activate universal_text_conversion
 
 
 ### 4. Run the merging script (make sure to have the input folders in place), see below for example:
 
 
-    quote_matching
+    universal_text_conversion
       ├── data
       │   ├── input
       │   └── output
