@@ -46,4 +46,4 @@ dependencies:
       - spire-doc==13.1.0
       - tqdm==4.67.1
       - typing-extensions==4.12.2
-prefix: C:\Users\narayana\AppData\Local\miniconda3\envs\quote_matching
+
