@@ -19,8 +19,9 @@ import re
 import pypandoc
 from tqdm import tqdm
 from doc2docx import convert as doc2docx_convert
-from spire.doc import *
-from spire.doc.common import *
+from spire.doc import Document as spire_Document
+from spire.doc import FileFormat
+# from spire.doc.common import FileFormat
 from difflib import SequenceMatcher
 from src.data_utils import  output_data_path
 import win32com.client as win32
@@ -120,7 +121,7 @@ def _rtf_to_docx(rtf_files: str):
             converted_docx = base + "_temp.docx"
 
             # convert rtf to docx using spire.Doc
-            doc = Document()
+            doc = spire_Document()
 
             # Load a RTF file
             doc.LoadFromFile(rtf_file)
@@ -338,7 +339,7 @@ def combine_docx_files_as_pdf(
     """
     # retrieve output directory
     output_folder_name = os.path.basename(parent_folder_path)
-    output_dir = os.path.join(output_data_path, output_folder_name)
+    output_dir = os.path.join(output_data_path, output_folder_name)    
 
     # initialize an empty docx file
     merged_docx = docx_Document()
@@ -355,7 +356,6 @@ def combine_docx_files_as_pdf(
             merged_docx.add_paragraph(para.text)
 
     # convert the final docx into pdf
-    os.makedirs(output_dir, exist_ok=True)
     output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
     merged_docx.save(output_docx_path)
 
