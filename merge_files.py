@@ -12,6 +12,7 @@ from src.data_utils import (
     extract_nested_zip_folders,
     get_all_zipfile_paths,
     determine_file_format,
+    check_output_exists,
 )
 from src.conversion_utils import convert_evertything_to_docx, combine_docx_files_as_pdf
 
@@ -30,7 +31,6 @@ included_file_formats = ["pdf", "txt", "odt", "docx", "doc", "rtf"]
 # extract info from all zipped folders
 extracted_folders = []
 for path in all_folder_paths:
-    print(path)
     # If it's a top-level ZIP, extract it, and then use its extracted folder path in place.
     if os.path.isfile(path) and path.lower().endswith(".zip"):
         print("Extracting top-level zip file:", path)
@@ -73,6 +73,12 @@ for parent_folder_path in all_folder_paths:
     has_docx, has_old_doc, has_odt, has_pdf, has_txt, has_rtf = determine_file_format(
         file_paths
     )
+
+    # check if output already exists and skip the process if it does
+    output_dir, output_exists = check_output_exists(parent_folder_path)
+    if output_exists:
+        print("output already exists.. moving to the next folder")
+        continue
 
     # check for file formats before conversion
     old_doc_files = [f for f in file_paths if f.lower().endswith(".doc")]

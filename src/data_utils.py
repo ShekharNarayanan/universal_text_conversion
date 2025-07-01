@@ -111,7 +111,7 @@ def determine_file_format(file_paths: list):
 
     return has_docx, has_old_doc, has_odt, has_pdf, has_txt, has_rtf
 
-def _check_output_exists(parent_folder_path):
+def check_output_exists(parent_folder_path):
     """Checks if output folder already exists.
 
     Args:
@@ -123,9 +123,11 @@ def _check_output_exists(parent_folder_path):
     output_folder_name = os.path.basename(parent_folder_path)
     output_dir = os.path.join(output_data_path, output_folder_name)
 
-    # check if output already exists
-    if os.path.exists(output_dir):
-        print("output already exists.. moving to the next folder")
-        return output_dir, True
+    # check if there is a pdf file inside the output dir with 'COMBINED' in its name
+    pdf_files = [
+        f for f in os.listdir(output_dir) if f.lower().endswith(".pdf") and "combined" in f.lower()
+    ]
+    if pdf_files:
+        return  output_dir, True
     else:
-        return output_dir, False
+        return  output_dir,False

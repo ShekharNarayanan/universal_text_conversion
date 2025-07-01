@@ -22,7 +22,7 @@ from doc2docx import convert as doc2docx_convert
 from spire.doc import *
 from spire.doc.common import *
 from difflib import SequenceMatcher
-from src.data_utils import _check_output_exists
+from src.data_utils import  output_data_path
 import win32com.client as win32
 
 
@@ -272,7 +272,7 @@ def _txt_to_docx(txt_files: str):
                 for line in f:
                     try:
                         docx_for_txt_files.add_paragraph(line.strip())
-                    except ValueError as e:
+                    except ValueError: # we sometimes get ValueError: Invalid XML character- likely due to invalid characters in the text file
                         #handle the string error
                         invalid_xml_chars_re = re.compile(
                             r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]"
@@ -336,38 +336,36 @@ def combine_docx_files_as_pdf(
         parent_folder_path (str): path of the folder containing all the text files
         output_file_name (str, optional): name of the output file. Defaults to "COMBINED_TEXT_FILE".
     """
+    # retrieve output directory
+    output_folder_name = os.path.basename(parent_folder_path)
+    output_dir = os.path.join(output_data_path, output_folder_name)
 
-    # check if output already exists
-    output_dir, output_exists = _check_output_exists(parent_folder_path)
-    if output_exists:
-        return
-    else:
-        # Initialize empty docx which will store all the text
-        merged_docx = docx_Document()
-        # Add text to the empty docx
-        print("TOTAL DOCX FILES TO MERGE", len(docx_files))
-        for docx_file in tqdm(
-            docx_files,
-            total=len(docx_files),
-            desc="adding docx files' contents into the main doc",
-        ):
-            # add text to the main doc
-            temp_docx = docx_Document(docx_file)
-            for para in temp_docx.paragraphs:
-                merged_docx.add_paragraph(para.text)
+    # initialize an empty docx file
+    merged_docx = docx_Document()
+    # Add text to the empty docx
+    print("TOTAL DOCX FILES TO MERGE", len(docx_files))
+    for docx_file in tqdm(
+        docx_files,
+        total=len(docx_files),
+        desc="adding docx files' contents into the main doc",
+    ):
+        # add text to the main doc
+        temp_docx = docx_Document(docx_file)
+        for para in temp_docx.paragraphs:
+            merged_docx.add_paragraph(para.text)
 
-        # convert the final docx into pdf
-        os.makedirs(output_dir, exist_ok=True)
-        output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
-        merged_docx.save(output_docx_path)
+    # convert the final docx into pdf
+    os.makedirs(output_dir, exist_ok=True)
+    output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
+    merged_docx.save(output_docx_path)
 
-        # Convert docx to pdf and remove docx
-        pdf_path = _docx_to_pdf(output_docx_path)
-        os.remove(output_docx_path)
-        print(f"Files merged and converted to PDF: {os.path.splitext(pdf_path)[0]}")
+    # Convert docx to pdf and remove docx
+    pdf_path = _docx_to_pdf(output_docx_path)
+    os.remove(output_docx_path)
+    print(f"Files merged and converted to PDF: {os.path.splitext(pdf_path)[0]}")
 
-        # Check page count and split if large
-        _finalize_pdf(pdf_path)
+    # Check page count and split if large
+    _finalize_pdf(pdf_path)
 
 
 def _docx_to_pdf(docx_path: str):
