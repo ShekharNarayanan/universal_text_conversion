@@ -74,7 +74,7 @@ for parent_folder_path in all_folder_paths:
         file_paths
     )
 
-    # check if output already exists and skip the process if it does
+    # check if output already exists and skip the process if it does (make an empty folder if it doesn't)
     output_dir, output_exists = check_output_exists(parent_folder_path)
     if output_exists:
         print("output already exists.. moving to the next folder")
