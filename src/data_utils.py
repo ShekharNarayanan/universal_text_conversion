@@ -123,6 +123,10 @@ def check_output_exists(parent_folder_path):
     output_folder_name = os.path.basename(parent_folder_path)
     output_dir = os.path.join(output_data_path, output_folder_name)
 
+    # make output dir if it doesn't exist
+    if not os.path.exists(output_dir):
+            os.makedirs(output_dir, exist_ok=True)
+
     # check if there is a pdf file inside the output dir with 'COMBINED' in its name
     pdf_files = [
         f for f in os.listdir(output_dir) if f.lower().endswith(".pdf") and "combined" in f.lower()
@@ -130,4 +134,5 @@ def check_output_exists(parent_folder_path):
     if pdf_files:
         return  output_dir, True
     else:
+        # make output dir if it doesn't exist
         return  output_dir,False
