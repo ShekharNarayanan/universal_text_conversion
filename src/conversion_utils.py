@@ -9,6 +9,10 @@ import os
 from docx import (
     Document as docx_Document,
 )  # we import the class Document() from docx and spire, so we differentiate them here
+from docx.oxml.text.paragraph import CT_P
+from docx.oxml.table import CT_Tbl
+from docx.text.paragraph import Paragraph
+from docx.table import Table
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from pypdf import PdfWriter, PdfReader
@@ -293,6 +297,15 @@ def _txt_to_docx(txt_files: str):
                 # remove original txt file
                 # os.remove(txt_file)
 
+def _iter_block_items(doc):
+    """
+    Yield each block (Paragraph or Table) in document order.
+    """
+    for child in doc.element.body.iterchildren():
+        if isinstance(child, CT_P):
+            yield Paragraph(child, doc)
+        elif isinstance(child, CT_Tbl):
+            yield Table(child, doc)
 
 def convert_evertything_to_docx(
     old_doc_files: str, pdf_files: str, txt_files: str, rtf_files: str, odt_files: str
@@ -352,8 +365,30 @@ def combine_docx_files_as_pdf(
     ):
         # add text to the main doc
         temp_docx = docx_Document(docx_file)
-        for para in temp_docx.paragraphs:
-            merged_docx.add_paragraph(para.text)
+
+        # find out whether the block in the docx is a paragraph or a table and add it accordingly
+        for block in _iter_block_items(temp_docx):
+            if isinstance(block, Paragraph):
+                # Add paragraph
+                merged_docx.add_paragraph(block.text)
+            elif isinstance(block, Table):
+                # Add table
+                old_tbl = block
+                new_tbl = merged_docx.add_table(
+                    rows=len(old_tbl.rows),
+                    cols=len(old_tbl.columns)
+                )
+
+                # copy the cell text (formatting is a deeper topic)
+                for r, row in enumerate(old_tbl.rows):
+                    for c, cell in enumerate(row.cells):
+                        new_tbl.rows[r].cells[c].text = cell.text
+
+        # for para, table in zip(temp_docx.paragraphs, temp_docx.tables):
+        #     # Add table if exists
+        #     if table:
+        #         merged_docx.add_table(rows=table.rows, cols=table.columns)
+        #     merged_docx.add_paragraph(para.text)
 
     # convert the final docx into pdf
     output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
