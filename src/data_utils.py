@@ -1,19 +1,38 @@
 """
-Data utilities script. Contains functions concerning extraction of all text files.
+Data utilities script. Contains functions concerning accessing/extraction of all text files.
 
 """
 
 import os
 import zipfile
 import re
+import os 
+import shutil
+from pathlib import Path
 
 
 # set up path vars
 input_data_path = r"data/input"
+intermediate_output_data_path = r"data/intermediate_output"
 output_data_path = r"data/output"
 
+def copy_input_folders_to_intermediate(src,dst,symlinks=False, ignore=None):
+    """Copies all files and folders from input data folder to intermediate output data folder.
+    Skips existing files/folders in the destination. Safeguards against overwriting.
+    """
+    for item in os.listdir(src):
+        s = os.path.join(src, item)
+        d = os.path.join(dst, item)
 
-def get_input_folder_paths():
+        if os.path.exists(d):
+            print("test skipping existing file/folder:")
+            continue  # Skip existing files/folders
+        if os.path.isdir(s): # copy if source is a directory
+            shutil.copytree(s, d, symlinks, ignore)
+        else: # copy if source is a file
+            shutil.copy2(s, d)
+
+def get_input_folder_paths(input_data_path: str):
     """
     Get the paths/location of all folders within the input data folder.
     """
@@ -23,7 +42,6 @@ def get_input_folder_paths():
         if f.is_dir() or (f.is_file() and f.name.lower().endswith(".zip")):
             folder_paths.append(f.path)
     return folder_paths
-
 
 def extract_nested_zip_folders(zippedFile, toFolder):
     """Unzip a zip file and its contents, including nested zip files
@@ -111,8 +129,8 @@ def determine_file_format(file_paths: list):
 
     return has_docx, has_old_doc, has_odt, has_pdf, has_txt, has_rtf
 
-def check_output_exists(parent_folder_path):
-    """Checks if output folder already exists.
+def check_output_exists(parent_folder_path, output_data_path:str=output_data_path):
+    """Checks if output folder already exists. Use the parent path to get the folder name.
 
     Args:
         parent_folder_path (str): path to the output folder
@@ -120,9 +138,11 @@ def check_output_exists(parent_folder_path):
         bool: returns True if output folder exists and False if it doesn't
 
     """
-    output_folder_name = os.path.basename(parent_folder_path)
+    output_folder_name = Path(parent_folder_path).parts
+    output_folder_name = output_folder_name[output_folder_name.index("intermediate_output") + 1]  # get only the folder name after 'intermediate_output' in path
     output_dir = os.path.join(output_data_path, output_folder_name)
-
+    
+    print("output dir:", output_dir)
     # make output dir if it doesn't exist
     if not os.path.exists(output_dir):
             os.makedirs(output_dir, exist_ok=True)
