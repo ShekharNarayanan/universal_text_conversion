@@ -13,6 +13,8 @@ A repository for handling virtually **_all_** types unstructured text documents 
 4. **Ignore Irrelevant Folders and Corrupt Files**  
    - Skips merging text from specified folders (e.g., `literature`, `__MACOSX`) and skips merging corrupt docx/pdf files.
 
+![](img/flowchart.png)
+
 ## :wrench: Installation
 
 ### 1. Install Python
