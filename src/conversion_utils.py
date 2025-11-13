@@ -29,8 +29,10 @@ from spire.doc import FileFormat
 from difflib import SequenceMatcher
 from src.data_utils import  output_data_path
 import win32com.client as win32
+from pathlib import Path
 
-
+#TODO: redo basename logic such that the intermediate output is saved in the intermediate output folder like:
+# ... /data/intermediate_output/<folder_name>/file.docx; use parts from pathlib to do this
 # clear pywin cache to avoid errors
 def dispatch(app_name: str):
     try:
@@ -55,9 +57,10 @@ def dispatch(app_name: str):
         app = client.gencache.EnsureDispatch(app_name)
     return app
 
-
 dispatch(app_name="Word.Application")
 
+
+    
 
 def _add_title_to_docx(temp_docx_path: str, file_index=1):
     """
@@ -119,12 +122,10 @@ def _rtf_to_docx(rtf_files: str):
                 desc="Converting all rtf files into docx",
             )
         ):
-            # initialize word
-            # path for docx file
-            base = os.path.splitext(rtf_file)[0]
-            converted_docx = base + "_temp.docx"
+            # get output path for converted docx
+            converted_docx = os.path.splitext(rtf_file)[0] + "_temp.docx"
 
-            # convert rtf to docx using spire.Doc
+            # initialize output docx file
             doc = spire_Document()
 
             # Load a RTF file
@@ -134,11 +135,10 @@ def _rtf_to_docx(rtf_files: str):
             doc.SaveToFile(converted_docx, FileFormat.Docx)
             doc.Close()
 
-
             # Add title to the docx file
             _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
-            os.remove(rtf_file)
+            #os.remove(rtf_file)
 
         return converted_docx
 
@@ -162,8 +162,8 @@ def _odts_to_docx(odt_files: str):
                 desc="Converting all odt files into docx",
             )
         ):
-            base_name = os.path.splitext(odt_file)[0]
-            converted_docx = base_name + "_temp_for_merge.docx"
+            # get output path for converted docx
+            converted_docx = os.path.splitext(odt_file)[0] + "_temp.docx"
 
             # convert to docx
             pypandoc.convert_file(
@@ -174,7 +174,7 @@ def _odts_to_docx(odt_files: str):
             _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
             # remove odt file
-            os.remove(odt_file)
+            #os.remove(odt_file)
 
         return converted_docx
 
@@ -197,8 +197,8 @@ def _old_docs_to_docx(old_doc_files: str):
                 desc="Converting all old_doc_files into docx",
             )
         ):
-            base_name = os.path.splitext(old_doc_file)[0]
-            converted_docx = base_name + "_temp_for_merge.docx"
+            # get output path for converted docx
+            converted_docx = os.path.splitext(old_doc_file)[0] + "_temp.docx"
 
             # convert to docx
             doc2docx_convert(old_doc_file, converted_docx)
@@ -207,7 +207,7 @@ def _old_docs_to_docx(old_doc_files: str):
             _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
             # remove old doc file
-            os.remove(old_doc_file)
+            #os.remove(old_doc_file)
 
         return converted_docx
 
@@ -238,16 +238,16 @@ def _pdf_to_docx(pdf_files: str):
                         for line in text.split("\n"):
                             docx_for_pdfs.add_paragraph(line)
 
+                # get output path for converted docx
+                converted_docx = os.path.splitext(pdf_file)[0] + "_temp.docx"
                 # save converted docx file
-                base_name = os.path.splitext(pdf_file)[0]
-                converted_docx = base_name + "_temp_for_merge.docx"
                 docx_for_pdfs.save(converted_docx)
 
                 # Add title to the docx file
                 _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
                 # remove original pdf file
-                os.remove(pdf_file)
+                #os.remove(pdf_file)
             except Exception as e:
                 # Optionally handle other exceptions
                 print(
@@ -286,16 +286,18 @@ def _txt_to_docx(txt_files: str):
                         line_new = invalid_xml_chars_re.sub("", line)
                         docx_for_txt_files.add_paragraph(line_new.strip())
 
+                
+                # get output path for converted docx
+                converted_docx = os.path.splitext(txt_file)[0] + "_temp.docx"
+
                 # save converted docx file
-                base_name = os.path.splitext(txt_file)[0]
-                converted_docx = base_name + "_temp_for_merge.docx"
                 docx_for_txt_files.save(converted_docx)
 
                 # Add title to the docx file
                 _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
                 # remove original txt file
-                # os.remove(txt_file)
+                # #os.remove(txt_file)
 
 def _iter_block_items(doc):
     """
@@ -358,6 +360,7 @@ def combine_docx_files_as_pdf(
     merged_docx = docx_Document()
     # Add text to the empty docx
     print("TOTAL DOCX FILES TO MERGE", len(docx_files))
+
     for docx_file in tqdm(
         docx_files,
         total=len(docx_files),
@@ -384,23 +387,29 @@ def combine_docx_files_as_pdf(
                     for c, cell in enumerate(row.cells):
                         new_tbl.rows[r].cells[c].text = cell.text
 
-        # for para, table in zip(temp_docx.paragraphs, temp_docx.tables):
-        #     # Add table if exists
-        #     if table:
-        #         merged_docx.add_table(rows=table.rows, cols=table.columns)
-        #     merged_docx.add_paragraph(para.text)
+    # find total number of pages in the merged docx
+    # merged_docx_page_count = merged_docx.page_count  # rough estimate: 30 paragraphs per page
 
     # convert the final docx into pdf
     output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
     merged_docx.save(output_docx_path)
 
     # Convert docx to pdf and remove docx
+    total_word_count  = sum(len(p.text.split()) for p in merged_docx.paragraphs)
+    total_pages_approx = total_word_count // 500
+# rough estimate: 30 paragraphs per page
+    if total_pages_approx > 1000:
+        print(f"Approximately {total_pages_approx} pages in the merged docx.This may take a while .... ")
+
     pdf_path = _docx_to_pdf(output_docx_path)
-    os.remove(output_docx_path)
+    #os.remove(output_docx_path)
     print(f"Files merged and converted to PDF: {os.path.splitext(pdf_path)[0]}")
 
     # Check page count and split if large
-    _finalize_pdf(pdf_path)
+    try:
+        _finalize_pdf(pdf_path)
+    except Exception as e:
+        print(f"Error finalizing PDF: {e}. Proceeding without splitting.")
 
 
 def _docx_to_pdf(docx_path: str):
@@ -452,7 +461,7 @@ def _split_pdf_by_page_count(input_pdf_path: str, pages_per_file: int):
     for i in range(num_files):
         start = i * pages_per_file
         end = min(start + pages_per_file, total_pages)
-
+        
         writer = PdfWriter()
         for page_num in range(start, end):
             writer.add_page(reader.pages[page_num])
@@ -477,7 +486,7 @@ def _finalize_pdf(pdf_path: str, pages_per_file=3000):
             f"PDF had {page_count} pages, so it will be split into multiple parts and the original large PDF will be removed."
         )
         _split_pdf_by_page_count(pdf_path, pages_per_file=pages_per_file)
-        os.remove(pdf_path)
+        #os.remove(pdf_path)
 
     else:
         print(
