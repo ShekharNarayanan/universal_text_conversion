@@ -15,12 +15,20 @@ from src.data_utils import (
     check_output_exists,
 )
 from src.conversion_utils import convert_evertything_to_docx, combine_docx_files_as_pdf
+from src.data_utils import intermediate_output_data_path, copy_input_folders_to_intermediate
+from pathlib import Path
 
 # Start time for tracking how long the script takes to run
 start_time = time.time()
 
-# get all parent folders in the input path
-all_folder_paths = get_input_folder_paths()
+# copy all input folders to intermediate folder, skipping existing files/folders
+copy_input_folders_to_intermediate(
+    src=os.path.abspath("data/input"),
+    dst=os.path.abspath("data/intermediate_output"),
+)
+
+# get all parent folders in the intermediate output data path
+all_folder_paths = get_input_folder_paths(input_data_path=intermediate_output_data_path)
 
 # decide which folders should be ignored in the analysis
 folders_to_ignore = ["literature", "__MACOSX"]
@@ -56,7 +64,7 @@ all_folder_paths = extracted_folders
 # loop through all folders and merge text files
 for parent_folder_path in all_folder_paths:
     print("*" * 100)
-    print("Starting merging process for", os.path.basename(parent_folder_path))
+    print("Starting merging process for",Path(parent_folder_path).parts[-1])
 
     # get paths for all text files
     file_paths = get_all_text_files_in_folder(
@@ -98,7 +106,7 @@ for parent_folder_path in all_folder_paths:
 
     # get paths for all docx files after conversion
     file_paths = get_all_text_files_in_folder(
-        parent_folder_path,
+        parent_folder_path=parent_folder_path,
         folders_to_ignore=folders_to_ignore,
         included_file_formats=included_file_formats,
     )
