@@ -31,8 +31,6 @@ from src.data_utils import  output_data_path
 import win32com.client as win32
 from pathlib import Path
 
-#TODO: redo basename logic such that the intermediate output is saved in the intermediate output folder like:
-# ... /data/intermediate_output/<folder_name>/file.docx; use parts from pathlib to do this
 # clear pywin cache to avoid errors
 def dispatch(app_name: str):
     try:
@@ -59,8 +57,6 @@ def dispatch(app_name: str):
 
 dispatch(app_name="Word.Application")
 
-
-    
 
 def _add_title_to_docx(temp_docx_path: str, file_index=1):
     """
@@ -103,7 +99,6 @@ def _add_title_to_docx(temp_docx_path: str, file_index=1):
     doc.save(temp_docx_path)
 
 
-
 def _rtf_to_docx(rtf_files: str):
     """Converts rtf files to docx
 
@@ -138,7 +133,6 @@ def _rtf_to_docx(rtf_files: str):
             # Add title to the docx file
             _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
-            #os.remove(rtf_file)
 
         return converted_docx
 
@@ -173,8 +167,6 @@ def _odts_to_docx(odt_files: str):
             # Add title to the docx file
             _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
-            # remove odt file
-            #os.remove(odt_file)
 
         return converted_docx
 
@@ -206,8 +198,6 @@ def _old_docs_to_docx(old_doc_files: str):
             # Add title to the docx file
             _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
-            # remove old doc file
-            #os.remove(old_doc_file)
 
         return converted_docx
 
@@ -296,8 +286,6 @@ def _txt_to_docx(txt_files: str):
                 # Add title to the docx file
                 _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
-                # remove original txt file
-                # #os.remove(txt_file)
 
 def _iter_block_items(doc):
     """
@@ -387,22 +375,13 @@ def combine_docx_files_as_pdf(
                     for c, cell in enumerate(row.cells):
                         new_tbl.rows[r].cells[c].text = cell.text
 
-    # find total number of pages in the merged docx
-    # merged_docx_page_count = merged_docx.page_count  # rough estimate: 30 paragraphs per page
-
     # convert the final docx into pdf
     output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
     merged_docx.save(output_docx_path)
 
-    # Convert docx to pdf and remove docx
-    total_word_count  = sum(len(p.text.split()) for p in merged_docx.paragraphs)
-    total_pages_approx = total_word_count // 500
-# rough estimate: 30 paragraphs per page
-    if total_pages_approx > 1000:
-        print(f"Approximately {total_pages_approx} pages in the merged docx.This may take a while .... ")
 
     pdf_path = _docx_to_pdf(output_docx_path)
-    #os.remove(output_docx_path)
+
     print(f"Files merged and converted to PDF: {os.path.splitext(pdf_path)[0]}")
 
     # Check page count and split if large
