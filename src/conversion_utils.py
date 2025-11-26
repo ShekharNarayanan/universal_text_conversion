@@ -106,7 +106,7 @@ def _rtf_to_docx(rtf_files: str):
             )
         ):
             # get output path for converted docx
-            converted_docx = os.path.splitext(rtf_file)[0] + "_temp.docx"
+            converted_docx = os.path.splitext(rtf_file)[0] + ".docx"
 
             # initialize output docx file
             doc = spire_Document()
@@ -117,6 +117,8 @@ def _rtf_to_docx(rtf_files: str):
             # Save the RTF file to a DOCX file
             doc.SaveToFile(converted_docx, FileFormat.Docx)
             doc.Close()
+
+            os.remove(rtf_file)  # remove original rtf file after conversion
 
 
 
@@ -144,14 +146,14 @@ def _odts_to_docx(odt_files: str):
             )
         ):
             # get output path for converted docx
-            converted_docx = os.path.splitext(odt_file)[0] + "_temp.docx"
+            converted_docx = os.path.splitext(odt_file)[0] + ".docx"
 
             # convert to docx
             pypandoc.convert_file(
                 source_file=odt_file, to="docx", outputfile=converted_docx
             )
 
-
+        os.remove(odt_file)  # remove original odt file after conversion
         return converted_docx
 
 
@@ -174,13 +176,13 @@ def _old_docs_to_docx(old_doc_files: str):
             )
         ):
             # get output path for converted docx
-            converted_docx = os.path.splitext(old_doc_file)[0] + "_temp.docx"
+            converted_docx = os.path.splitext(old_doc_file)[0] + ".docx"
 
             # convert to docx
             doc2docx_convert(old_doc_file, converted_docx)
 
 
-
+        os.remove(old_doc_file)  # remove original old doc file after conversion
         return converted_docx
 
 
@@ -195,12 +197,14 @@ def _pdf_to_docx(pdf_files: list[str]):
     ):
         try:
             # output docx path
-            converted_docx = os.path.splitext(pdf_file)[0] + "_temp.docx"
+            converted_docx = os.path.splitext(pdf_file)[0] + ".docx"
 
             # Convert using pdf2docx
             converter = pdf2docx_convert(pdf_file)
             converter.convert(converted_docx)  # full document
             converter.close()
+
+            os.remove(pdf_file)  # remove original pdf file after conversion
 
 
         except Exception as e:
@@ -240,10 +244,12 @@ def _txt_to_docx(txt_files: str):
 
                 
                 # get output path for converted docx
-                converted_docx = os.path.splitext(txt_file)[0] + "_temp.docx"
+                converted_docx = os.path.splitext(txt_file)[0] + ".docx"
 
                 # save converted docx file
                 docx_for_txt_files.save(converted_docx)
+
+            os.remove(txt_file)  # remove original txt file after conversion
 
 
 def convert_evertything_to_docx(
