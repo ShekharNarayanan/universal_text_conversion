@@ -12,10 +12,9 @@ import shutil
 from docx import (
     Document as docx_Document,
 )  # we import the class Document() from docx and spire, so we differentiate them here
-from docx.oxml.text.paragraph import CT_P
-from docx.oxml.table import CT_Tbl
-from docx.text.paragraph import Paragraph
-from docx.table import Table
+from docx import Document as docx_Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from pypdf import PdfWriter, PdfReader
@@ -23,6 +22,7 @@ import pdfplumber
 import zipfile
 import docx2pdf
 from docx2pdf import convert as docx2pdf_convert
+from pdf2docx import Converter as pdf2docx_convert
 import re
 import pypandoc
 from tqdm import tqdm
@@ -58,43 +58,31 @@ def dispatch(app_name: str):
 dispatch(app_name="Word.Application")
 
 
-def _add_title_to_docx(temp_docx_path: str, file_index=1):
+def _add_title_to_docx(temp_docx_path: str, file_index):
     """
     Add title to the docx file. Title is a combination of file name and file index.
     Args:
         temp_docx_path (str): path of the temp docx file
         file_index (int): index of the file being processed
     """
-    # title prefix
-    prefix = str(file_index + 1)
-
-    # title suffix
+        # title text
     suffix = os.path.splitext(os.path.basename(temp_docx_path))[0]
     suffix = suffix.split("_temp")[0]
-    # extrct title suffix
-    title_text = prefix + "_" + suffix
+    title_text = f"{file_index + 1}_{suffix}"
 
-    # initialize as doc
     doc = docx_Document(temp_docx_path)
 
-    # If there's at least one paragraph, check if the first one already has title_text
-    if doc.paragraphs and doc.paragraphs[0].text.strip() == title_text:
-        # The title is already there, so do nothing
-        return
+    # Create the new paragraph element
+    p = doc.add_paragraph()     # temp paragraph
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
-    if doc.paragraphs:
-        # Insert a new paragraph BEFORE the first existing paragraph
-        first_paragraph = doc.paragraphs[0]
-        title_paragraph = first_paragraph.insert_paragraph_before(title_text)
-    else:
-        # If the doc is somehow empty, just add a paragraph at the end
-        title_paragraph = doc.add_paragraph(title_text)
+    run = p.add_run(title_text)
+    run.bold = True
+    run.font.size = Pt(16)
 
-    # Style the paragraph: center alignment, bigger font, bold
-    title_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    for run in title_paragraph.runs:
-        run.bold = True
-        run.font.size = Pt(16)  # adjust font size as you like
+    # Move the XML of this paragraph to the top of the document
+    body = doc._element.body
+    body.insert(0, p._element)     # insert title at the top
 
     doc.save(temp_docx_path)
 
@@ -130,8 +118,7 @@ def _rtf_to_docx(rtf_files: str):
             doc.SaveToFile(converted_docx, FileFormat.Docx)
             doc.Close()
 
-            # Add title to the docx file
-            _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
+
 
 
         return converted_docx
@@ -164,9 +151,6 @@ def _odts_to_docx(odt_files: str):
                 source_file=odt_file, to="docx", outputfile=converted_docx
             )
 
-            # Add title to the docx file
-            _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
-
 
         return converted_docx
 
@@ -195,55 +179,33 @@ def _old_docs_to_docx(old_doc_files: str):
             # convert to docx
             doc2docx_convert(old_doc_file, converted_docx)
 
-            # Add title to the docx file
-            _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
 
         return converted_docx
 
 
-def _pdf_to_docx(pdf_files: str):
-    """Converts pdf files to docx
-
-    Args:
-        pdf_files (str): paths of pdf files
-    """
+def _pdf_to_docx(pdf_files: list[str]):
+    """Converts pdf files to docx (with layout, tables, images preserved)."""
 
     if not pdf_files:
         return
-    else:
-        for i, pdf_file in enumerate(
-            tqdm(
-                pdf_files,
-                total=len(pdf_files),
-                desc="converting pdfs to docx",
-            )
-        ):
-            try:
-                # initialize docx
-                docx_for_pdfs = docx_Document()
-                with pdfplumber.open(pdf_file) as pdf:
-                    for page in pdf.pages:
-                        text = page.extract_text() or ""
-                        for line in text.split("\n"):
-                            docx_for_pdfs.add_paragraph(line)
 
-                # get output path for converted docx
-                converted_docx = os.path.splitext(pdf_file)[0] + "_temp.docx"
-                # save converted docx file
-                docx_for_pdfs.save(converted_docx)
+    for i, pdf_file in enumerate(
+        tqdm(pdf_files, total=len(pdf_files), desc="converting pdfs to docx")
+    ):
+        try:
+            # output docx path
+            converted_docx = os.path.splitext(pdf_file)[0] + "_temp.docx"
 
-                # Add title to the docx file
-                _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
+            # Convert using pdf2docx
+            converter = pdf2docx_convert(pdf_file)
+            converter.convert(converted_docx)  # full document
+            converter.close()
 
-                # remove original pdf file
-                #os.remove(pdf_file)
-            except Exception as e:
-                # Optionally handle other exceptions
-                print(
-                    f"Unexpected error reading {pdf_file}: {e}.\n Skipping to next pdf."
-                )
-                continue
+
+        except Exception as e:
+            print(f"Unexpected error converting {pdf_file}: {e}. Skipping.")
+            continue
 
 
 def _txt_to_docx(txt_files: str):
@@ -259,7 +221,7 @@ def _txt_to_docx(txt_files: str):
             tqdm(
                 txt_files,
                 total=len(txt_files),
-                desc="add txt_files' contents into the main doc",
+                desc="convert txt files to docx",
             )
         ):
             docx_for_txt_files = docx_Document()
@@ -283,8 +245,6 @@ def _txt_to_docx(txt_files: str):
                 # save converted docx file
                 docx_for_txt_files.save(converted_docx)
 
-                # Add title to the docx file
-                _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
 def convert_evertything_to_docx(
     old_doc_files: str, pdf_files: str, txt_files: str, rtf_files: str, odt_files: str
@@ -337,11 +297,13 @@ def combine_docx_files_as_pdf(
     merged_pdf = PdfWriter()
 
     # Add text to the empty docx
-    print("*" * 50)
+    print("*" * 100)
     print(f"TOTAL DOCX FILES TO MERGE INTO PDFS {len(docx_files)}")
 
+    for i, docx_file in enumerate(docx_files): 
+        # add titles to each file being merged
+        _add_title_to_docx(docx_file, file_index=i)     
 
-    for docx_file in docx_files:        
         # convert docx to pdf and merge with merged_pdf variable
         temp_pdf_path = _docx_to_pdf(docx_file)
         merged_pdf.append(temp_pdf_path)
