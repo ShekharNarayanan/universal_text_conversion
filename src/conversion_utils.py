@@ -6,6 +6,9 @@ NOTE: Script functionalities are limited to Windows. Reliability of conversion i
 """
 
 import os
+import re
+import sys
+import shutil
 from docx import (
     Document as docx_Document,
 )  # we import the class Document() from docx and spire, so we differentiate them here
@@ -18,6 +21,7 @@ from docx.shared import Pt
 from pypdf import PdfWriter, PdfReader
 import pdfplumber
 import zipfile
+import docx2pdf
 from docx2pdf import convert as docx2pdf_convert
 import re
 import pypandoc
@@ -31,6 +35,7 @@ from src.data_utils import  output_data_path
 import win32com.client as win32
 from pathlib import Path
 
+
 # clear pywin cache to avoid errors
 def dispatch(app_name: str):
     try:
@@ -38,11 +43,6 @@ def dispatch(app_name: str):
 
         app = client.gencache.EnsureDispatch(app_name)
     except AttributeError:
-        # Corner case dependencies.
-        import os
-        import re
-        import sys
-        import shutil
 
         # Remove cache and try again.
         MODULE_LIST = [m.__name__ for m in sys.modules.values()]
@@ -286,17 +286,6 @@ def _txt_to_docx(txt_files: str):
                 # Add title to the docx file
                 _add_title_to_docx(temp_docx_path=converted_docx, file_index=i)
 
-
-def _iter_block_items(doc):
-    """
-    Yield each block (Paragraph or Table) in document order.
-    """
-    for child in doc.element.body.iterchildren():
-        if isinstance(child, CT_P):
-            yield Paragraph(child, doc)
-        elif isinstance(child, CT_Tbl):
-            yield Table(child, doc)
-
 def convert_evertything_to_docx(
     old_doc_files: str, pdf_files: str, txt_files: str, rtf_files: str, odt_files: str
 ):
@@ -344,49 +333,30 @@ def combine_docx_files_as_pdf(
     output_folder_name = os.path.basename(parent_folder_path)
     output_dir = os.path.join(output_data_path, output_folder_name)    
 
-    # initialize an empty docx file
-    merged_docx = docx_Document()
+    # initialize pdf file that will contain all merged contents
+    merged_pdf = PdfWriter()
+
     # Add text to the empty docx
-    print("TOTAL DOCX FILES TO MERGE", len(docx_files))
-
-    for docx_file in tqdm(
-        docx_files,
-        total=len(docx_files),
-        desc="adding docx files' contents into the main doc",
-    ):
-        # add text to the main doc
-        temp_docx = docx_Document(docx_file)
-
-        # find out whether the block in the docx is a paragraph or a table and add it accordingly
-        for block in _iter_block_items(temp_docx):
-            if isinstance(block, Paragraph):
-                # Add paragraph
-                merged_docx.add_paragraph(block.text)
-            elif isinstance(block, Table):
-                # Add table
-                old_tbl = block
-                new_tbl = merged_docx.add_table(
-                    rows=len(old_tbl.rows),
-                    cols=len(old_tbl.columns)
-                )
-
-                # copy the cell text (formatting is a deeper topic)
-                for r, row in enumerate(old_tbl.rows):
-                    for c, cell in enumerate(row.cells):
-                        new_tbl.rows[r].cells[c].text = cell.text
-
-    # convert the final docx into pdf
-    output_docx_path = os.path.join(output_dir, f"{output_file_name}.docx")
-    merged_docx.save(output_docx_path)
+    print("*" * 50)
+    print(f"TOTAL DOCX FILES TO MERGE INTO PDFS {len(docx_files)}")
 
 
-    pdf_path = _docx_to_pdf(output_docx_path)
+    for docx_file in docx_files:        
+        # convert docx to pdf and merge with merged_pdf variable
+        temp_pdf_path = _docx_to_pdf(docx_file)
+        merged_pdf.append(temp_pdf_path)
 
-    print(f"Files merged and converted to PDF: {os.path.splitext(pdf_path)[0]}")
+    # save merged pdf file
+    output_pdf_path = os.path.join(output_dir, f"{output_file_name}.pdf")
+    merged_pdf.write(output_pdf_path)
+    merged_pdf.close()
+    print(f"✔ Done: merged PDF saved to {output_pdf_path}")
 
     # Check page count and split if large
     try:
-        _finalize_pdf(pdf_path)
+        split_pdf = _finalize_pdf(output_pdf_path)
+        if split_pdf:
+            os.remove(output_pdf_path) # remove original large pdf if split was done
     except Exception as e:
         print(f"Error finalizing PDF: {e}. Proceeding without splitting.")
 
@@ -402,7 +372,6 @@ def _docx_to_pdf(docx_path: str):
         str: path of converted pdf file
     """
     pdf_path = docx_path.replace(".docx", ".pdf")
-    print("Converting to pdf...")
     docx2pdf_convert(docx_path, pdf_path)
     return pdf_path
 
@@ -465,9 +434,12 @@ def _finalize_pdf(pdf_path: str, pages_per_file=3000):
             f"PDF had {page_count} pages, so it will be split into multiple parts and the original large PDF will be removed."
         )
         _split_pdf_by_page_count(pdf_path, pages_per_file=pages_per_file)
-        #os.remove(pdf_path)
+        return True
+        
 
     else:
         print(
             f"There was no need of splitting the PDF. Total page count is {page_count}."
         )
+
+        return False
