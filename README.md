@@ -27,7 +27,7 @@ Install the miniconda package manager based on your operating system: [Conda](ht
 ### 3. Install Git
 If you do not have Git installed, follow these steps:
 - **Windows**: Download and run the installer from [git-scm.com](https://git-scm.com/download/win).  
-- **macOS**: Install via [Homebrew](https://brew.sh/) with `brew install git`, or download the installer from [git-scm.com](https://git-scm.com/download/mac). 
+
 
 ## :rocket: Usage: 
 Go to a desired folder location in your PC and open git bash. This can be done by right clicking and selecting `open git bash here`.
