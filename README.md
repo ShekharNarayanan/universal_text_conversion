@@ -22,10 +22,10 @@ Make sure you have a suitable version of [Python 3.x](https://www.python.org/dow
   Any version after 3.6 recommended.
 
 ### 2. Install uv.
-uv is a python dependency manager. To install it, open the `Powershell` command window on your windows machine using the search option in your task bar (note that this is different from the Windows Powershell). Inside the powershell window, paste the following line:
+uv is a python dependency manager. To install it, open the `Windows Powershell` command window on your windows machine using the search option in your task bar. Inside the powershell window, paste the following line:
 
 ```
-powershell -c "irm https://astral.sh/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
 ```
 
