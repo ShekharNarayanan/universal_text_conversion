@@ -34,18 +34,18 @@ If you do not have Git installed, follow these steps:
 - **Windows**: Download and run the installer from [git-scm.com](https://git-scm.com/download/win).  
 
 ### 4. Install the Pandoc library 
-Go to ![this](https://github.com/jgm/pandoc/releases/tag/3.8.2.1) link and then download the file named `pandoc-3.8.2.1-windows-x86_64.msi`.
+Go to [this](https://github.com/jgm/pandoc/releases/tag/3.8.2.1) link and then download the file named `pandoc-3.8.2.1-windows-x86_64.msi`.
 
 ## :rocket: Usage: 
 Go to a desired folder location in your PC and open git bash. This can be done by right clicking and selecting `open git bash here`.
 
- ### 1. Clone the Repository
+### 1. Clone the Repository
 ```bash
    git clone https://gitlab.uvt.nl/tsb-rst/universal_text_conversion.git
 ```
 You can now close the git bash terminal. 
 
- ### 2. Create the uv environment
+### 2. Create the uv environment
  Next, open the windows terminal (search for `Command Prompt`) from the start menu and navigate to your project folder chosen in step 1. Then, we can create uv environment. This step will use the `requirements.txt` file and also install all the dependences. This can be done using the code segments below. 
 
 
@@ -57,19 +57,22 @@ cd path/to/your/project/folder
 2. Making a uv environment with python 3.10
 **The step below only has to be done once!**
 
+Initializing the environment 
 ```
-uv python install 3.10
 uv venv --python 3.10 venv
-source venv/Scripts/activate
-source venv/Scripts/activate
+venv/Scripts/activate
 ```
+Installing requirements (only done once)
 
+```
+uv pip install -r requirements.txt
+```
 
 3. 
 **The step below has to be done everytime you wish to run the scripts as it activates the environment!**
 
 ```
-source venv/Scripts/activate
+source venv\Scripts\activate
 ```
 
 
