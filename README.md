@@ -21,13 +21,20 @@ A repository for handling virtually **_all_** types unstructured text documents 
 Make sure you have a suitable version of [Python 3.x](https://www.python.org/downloads/) installed.  
   Any version after 3.6 recommended.
 
-### 2. Install miniconda (Recommended).
-Install the miniconda package manager based on your operating system: [Conda](https://repo.anaconda.com/miniconda/)
+### 2. Install uv.
+uv is a python dependency manager. To install it, open the `Powershell` command window on your windows machine using the search option in your task bar (note that this is different from the Windows Powershell). Inside the powershell window, paste the following line:
+
+```
+powershell -c "irm https://astral.sh/install.ps1 | iex"
+
+```
 
 ### 3. Install Git
 If you do not have Git installed, follow these steps:
 - **Windows**: Download and run the installer from [git-scm.com](https://git-scm.com/download/win).  
 
+### 4. Install the Pandoc library 
+Go to ![this](https://github.com/jgm/pandoc/releases/tag/3.8.2.1) link and then download the file named `pandoc-3.8.2.1-windows-x86_64.msi`.
 
 ## :rocket: Usage: 
 Go to a desired folder location in your PC and open git bash. This can be done by right clicking and selecting `open git bash here`.
@@ -38,39 +45,35 @@ Go to a desired folder location in your PC and open git bash. This can be done b
 ```
 You can now close the git bash terminal. 
 
- ### 2. Create a Conda Environment and Install the requirements (Recommended)
- Next, open the miniconda terminal from the start menu and navigate to your project folder chosen in step 1. Then, we can create a conda environment. This step will use the `environment.yml` file and also install all the dependences with the channels meant to install them properly. This can be done using the code segments below. 
+ ### 2. Create the uv environment
+ Next, open the windows terminal (search for `Command Prompt`) from the start menu and navigate to your project folder chosen in step 1. Then, we can create uv environment. This step will use the `requirements.txt` file and also install all the dependences. This can be done using the code segments below. 
 
 
-    cd path/to/your/project/folder
+1.  Navigating to your project folder  
+```
+cd path/to/your/project/folder
+```
 
+2. Making a uv environment with python 3.10
 **The step below only has to be done once!**
 
-      conda env create -f environment.yml
+```
+uv python install 3.10
+uv venv --python 3.10 venv
+source venv/Scripts/activate
+source venv/Scripts/activate
+```
 
 
-
+3. 
 **The step below has to be done everytime you wish to run the scripts as it activates the environment!**
 
-        conda activate universal_text_conversion
+```
+source venv/Scripts/activate
+```
 
 
-### 4. Run the merging script (make sure to have the input folders in place), see below for example:
-
-
-    universal_text_conversion
-      ├── data
-      │   ├── input
-      │   └── output
-      ├── src
-      │   ├── __init__.py
-      │   └── data_utils.py
-      │   └── conversion_utils.py
-      ├── merge_files.py
-
-
-
-To run the merging script, simply write the code below in the miniconda terminal
+4. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal
 
     python -m merge_files
 
