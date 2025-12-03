@@ -11,7 +11,7 @@ A repository for handling virtually **_all_** types unstructured text documents 
 4. **Ignore Irrelevant Folders and Corrupt Files**  
    - Skips merging text from specified folders (e.g., `literature`, `__MACOSX`) and skips merging corrupt docx/pdf files.
 
-<img src="img/flowchart.png" alt="Flowchart" width="50%" height="50%">
+<img src="img/flowchart.png" alt="Flowchart" width="20%" height="25%" >
 
 ## For Returning Users:
 Assuming you already have the repository and the environment on your computer, you need to do the following:
