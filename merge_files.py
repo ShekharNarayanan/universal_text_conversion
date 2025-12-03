@@ -14,7 +14,7 @@ from src.data_utils import (
     determine_file_format,
     check_output_exists,
 )
-from src.conversion_utils import convert_evertything_to_docx, combine_docx_files_as_pdf
+from src.conversion_utils import convert_evertything_to_docx, combine_files_as_pdf
 from src.data_utils import intermediate_output_data_path, copy_input_folders_to_intermediate
 from pathlib import Path
 
@@ -34,7 +34,7 @@ all_folder_paths = get_input_folder_paths(input_data_path=intermediate_output_da
 folders_to_ignore = ["literature", "__MACOSX"]
 
 # currently used file formats
-included_file_formats = ["pdf", "txt", "odt", "docx", "doc", "rtf"]
+included_file_formats = ["pdf","txt", "odt", "docx", "doc", "rtf"]
 
 # extract info from all zipped folders
 extracted_folders = []
@@ -99,7 +99,6 @@ for parent_folder_path in all_folder_paths:
     convert_evertything_to_docx(
         old_doc_files=old_doc_files,
         odt_files=odt_files,
-        pdf_files=pdf_files,
         txt_files=txt_files,
         rtf_files=rtf_files,
     )
@@ -111,11 +110,11 @@ for parent_folder_path in all_folder_paths:
         included_file_formats=included_file_formats,
     )
 
-    all_docx_files = [f for f in file_paths if f.lower().endswith(".docx")]
+    all_files = [f for f in file_paths if (f.lower().endswith(".docx") or f.lower().endswith(".pdf"))]
 
     # combine all docx files into a single pdf file
-    combine_docx_files_as_pdf(
-        docx_files=all_docx_files,
+    combine_files_as_pdf(
+        files=all_files,
         parent_folder_path=parent_folder_path,
     )
 
