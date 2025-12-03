@@ -390,7 +390,7 @@ def _split_pdf_by_page_count(input_pdf_path: str, pages_per_file: int):
         print(f"Created {output_pdf_path} with pages {start + 1} to {end}.")
 
 
-def _finalize_pdf(pdf_path: str, pages_per_file=3000):
+def _finalize_pdf(pdf_path: str, pages_per_file=1000):
     """
     After creating a final merged PDF, check page count and split if needed.
 
