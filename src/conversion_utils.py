@@ -8,7 +8,6 @@ NOTE: Script functionalities are limited to Windows. Reliability of conversion i
 import os
 import subprocess
 import time
-from pdf2docx import Converter
 from docx import (
     Document as docx_Document,
 )  
@@ -16,6 +15,10 @@ from docx import Document as docx_Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from pypdf import PdfWriter, PdfReader
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import letter
+import io, os
+
 from tqdm import tqdm
 
 # from spire.doc.common import FileFormat
@@ -65,6 +68,7 @@ def wait_for_file_release(path, timeout=5):
             time.sleep(0.1)
     raise PermissionError(f"File is locked too long: {path}")
 
+
 def _add_title_to_docx(temp_docx_path: str, file_index):
     """
     Add title to the docx file. Title is a combination of file name and file index.
@@ -92,6 +96,45 @@ def _add_title_to_docx(temp_docx_path: str, file_index):
     body.insert(0, p._element)  # insert title at the top
 
     doc.save(temp_docx_path)
+
+
+
+def _add_title_to_pdf(pdf_path: str, file_index: int):
+    """
+    Add title at the top of the first page.
+    Returns: <original>_temp.pdf (same as before)
+    """
+
+    # title text consistent with your DOCX logic
+    suffix = os.path.splitext(os.path.basename(pdf_path))[0].split("_temp")[0]
+    title_text = f"{file_index + 1}_{suffix}"
+
+    # create overlay PDF with title 
+    packet = io.BytesIO()
+    can = canvas.Canvas(packet, pagesize=letter)
+    can.drawString(40, 760, title_text)   # top-left-ish, standard A4/Letter
+    can.save()
+    packet.seek(0)
+
+    overlay_pdf = PdfReader(packet)
+    base_pdf = PdfReader(pdf_path)
+    writer = PdfWriter()
+
+    # merge overlay onto first page
+    first_page = base_pdf.pages[0]
+    first_page.merge_page(overlay_pdf.pages[0])
+    writer.add_page(first_page)
+
+    # add remaining pages unchanged 
+    for p in base_pdf.pages[1:]:
+        writer.add_page(p)
+
+    # save result to temp file
+    temp_pdf = pdf_path.replace(".pdf", "_temp.pdf")
+    with open(temp_pdf, "wb") as f:
+        writer.write(f)
+
+    return temp_pdf
 
 
 def _rtf_to_docx(rtf_files: str):
@@ -192,30 +235,6 @@ def _old_docs_to_docx(old_doc_files: str):
         return converted_docx_path
 
 
-def _pdf_to_docx(pdf_files: list[str]):
-    """Converts pdf files to docx (with layout, tables, images preserved)."""
-
-    if not pdf_files:
-        return
-
-    for _, pdf_file in enumerate(
-        tqdm(pdf_files, total=len(pdf_files), desc="converting pdfs to docx")
-    ):
-        try:
-            # output docx path
-            converted_docx_path = os.path.splitext(pdf_file)[0] + ".docx"
-
-            # Convert using pdf2docx
-            cv = Converter(pdf_file)
-            cv.convert(converted_docx_path, start=0, end=None)
-
-            os.remove(pdf_file)  # remove original pdf file after conversion
-
-        except Exception as e:
-            print(f"Unexpected error converting {pdf_file}: {e}. Skipping.")
-            continue
-
-
 def _txt_to_docx(txt_files: str):
     """Converts txt files to docx
 
@@ -246,7 +265,7 @@ def _txt_to_docx(txt_files: str):
 
 
 def convert_evertything_to_docx(
-    old_doc_files: str, pdf_files: str, txt_files: str, rtf_files: str, odt_files: str
+    old_doc_files: str, txt_files: str, rtf_files: str, odt_files: str
 ):
     print("Converting all files to docx format...")
     # Convert everything to docx
@@ -265,19 +284,13 @@ def convert_evertything_to_docx(
         # save all converted docx files
         _rtf_to_docx(rtf_files)
 
-    # Convert pdfs to docx and save
-    print("TOTAL PDF FILES:", len(pdf_files))
-    if len(pdf_files) > 0:
-        # save all converted docx files
-        _pdf_to_docx(pdf_files)
-
     print("TOTAL TXT FILES:", len(txt_files))
     if len(txt_files) > 0:
         _txt_to_docx(txt_files)
 
 
-def combine_docx_files_as_pdf(
-    docx_files: str,
+def combine_files_as_pdf(
+    files: str,
     parent_folder_path: str,
     output_file_name="COMBINED_TEXT_FILE",
 ):
@@ -297,19 +310,28 @@ def combine_docx_files_as_pdf(
 
     # Add text to the empty docx
     print("-" * 100)
-    print(f"TOTAL DOCX FILES TO MERGE INTO PDFS {len(docx_files)}")
+    print(f"TOTAL DOCX FILES TO MERGE INTO PDFS {len(files)}")
 
-    for i, docx_file in enumerate(docx_files):
-        # add titles to each file being merged
-        _add_title_to_docx(docx_file, file_index=i)
+    for i, file in enumerate(files):
 
-        # convert docx to pdf and merge with merged_pdf variable
-        temp_pdf_path = _docx_to_pdf(docx_file)
+        # check file format and add title accordingly
+        if file.lower().endswith(".docx"):
+            # add titles to each file being merged
+            _add_title_to_docx(file, file_index=i)
+
+            # convert docx to pdf and merge with merged_pdf variable
+            temp_pdf_path = _docx_to_pdf(file)
+
+        elif file.lower().endswith(".pdf"):
+            temp_pdf_path = _add_title_to_pdf(pdf_path=file, file_index=i)
+            
 
         # wait for file to be released
         wait_for_file_release(temp_pdf_path)
         
         merged_pdf.append(temp_pdf_path)
+        os.remove(temp_pdf_path)  # remove temp pdf after merging
+
 
     # save merged pdf file
     output_pdf_path = os.path.join(output_dir, f"{output_file_name}.pdf")
