@@ -6,57 +6,63 @@ NOTE: Script functionalities are limited to Windows. Reliability of conversion i
 """
 
 import os
-import re
-import sys
-import shutil
+import subprocess
+import time
 from docx import (
     Document as docx_Document,
-)  # we import the class Document() from docx and spire, so we differentiate them here
+)  
 from docx import Document as docx_Document
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from pypdf import PdfWriter, PdfReader
-import pdfplumber
-import zipfile
-import docx2pdf
-from docx2pdf import convert as docx2pdf_convert
-from pdf2docx import Converter as pdf2docx_convert
-import re
-import pypandoc
 from tqdm import tqdm
-from doc2docx import convert as doc2docx_convert
-from spire.doc import Document as spire_Document
-from spire.doc import FileFormat
+
 # from spire.doc.common import FileFormat
-from difflib import SequenceMatcher
-from src.data_utils import  output_data_path
-import win32com.client as win32
-from pathlib import Path
+from src.data_utils import output_data_path
 
 
-# clear pywin cache to avoid errors
-def dispatch(app_name: str):
-    try:
-        from win32com import client
+# MOST COMMON LibreOffice install path (replace with your own path if different)
+DEFAULT_SOFFICE = r"C:\Program Files\LibreOffice\program\soffice.exe"
 
-        app = client.gencache.EnsureDispatch(app_name)
-    except AttributeError:
 
-        # Remove cache and try again.
-        MODULE_LIST = [m.__name__ for m in sys.modules.values()]
-        for module in MODULE_LIST:
-            if re.match(r"win32com\.gen_py\..+", module):
-                del sys.modules[module]
-        shutil.rmtree(os.path.join(os.environ.get("LOCALAPPDATA"), "Temp", "gen_py"))
-        from win32com import client
+def convert_file_with_soffice(
+    input_path: str,
+    output_path: str,
+    convert_to_format: str,
+    soffice: str = DEFAULT_SOFFICE,
+):
+    """Convert file using LibreOffice's soffice command line tool.
 
-        app = client.gencache.EnsureDispatch(app_name)
-    return app
+    Args:
+        input_path (str): path to input file
+        output_path (str): path to output file
+        convert_to_format (str): format to convert to (e.g., "docx", "pdf")
+        soffice (str, optional): Path for soffice on PC. Defaults to DEFAULT_SOFFICE.
+    """
+    # extract output dir from output_path
+    output_dir = os.path.dirname(output_path)
+    subprocess.run(
+        [
+            soffice,
+            "--headless",
+            "--convert-to",
+            convert_to_format,
+            str(input_path),
+            "--outdir",
+            str(output_dir),
+        ],
+        check=True,
+    )
 
-dispatch(app_name="Word.Application")
-
+def wait_for_file_release(path, timeout=5):
+    start = time.time()
+    while time.time() - start < timeout:
+        try:
+            with open(path, "rb"):
+                return True
+        except PermissionError:
+            time.sleep(0.1)
+    raise PermissionError(f"File is locked too long: {path}")
 
 def _add_title_to_docx(temp_docx_path: str, file_index):
     """
@@ -65,7 +71,7 @@ def _add_title_to_docx(temp_docx_path: str, file_index):
         temp_docx_path (str): path of the temp docx file
         file_index (int): index of the file being processed
     """
-        # title text
+    # title text
     suffix = os.path.splitext(os.path.basename(temp_docx_path))[0]
     suffix = suffix.split("_temp")[0]
     title_text = f"{file_index + 1}_{suffix}"
@@ -73,7 +79,7 @@ def _add_title_to_docx(temp_docx_path: str, file_index):
     doc = docx_Document(temp_docx_path)
 
     # Create the new paragraph element
-    p = doc.add_paragraph()     # temp paragraph
+    p = doc.add_paragraph()  # temp paragraph
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     run = p.add_run(title_text)
@@ -82,7 +88,7 @@ def _add_title_to_docx(temp_docx_path: str, file_index):
 
     # Move the XML of this paragraph to the top of the document
     body = doc._element.body
-    body.insert(0, p._element)     # insert title at the top
+    body.insert(0, p._element)  # insert title at the top
 
     doc.save(temp_docx_path)
 
@@ -93,12 +99,12 @@ def _rtf_to_docx(rtf_files: str):
     Args:
         rtf_files (str): paths of rtf files
     Returns:
-        converted_docx (str): path of the converted docx file
+        converted_docx_path (str): path of the converted docx file
     """
     if not rtf_files:
         return
     else:
-        for i, rtf_file in enumerate(
+        for _, rtf_file in enumerate(
             tqdm(
                 rtf_files,
                 total=len(rtf_files),
@@ -106,24 +112,18 @@ def _rtf_to_docx(rtf_files: str):
             )
         ):
             # get output path for converted docx
-            converted_docx = os.path.splitext(rtf_file)[0] + ".docx"
-
-            # initialize output docx file
-            doc = spire_Document()
-
-            # Load a RTF file
-            doc.LoadFromFile(rtf_file)
+            converted_docx_path = os.path.splitext(rtf_file)[0] + ".docx"
 
             # Save the RTF file to a DOCX file
-            doc.SaveToFile(converted_docx, FileFormat.Docx)
-            doc.Close()
-
+            convert_file_with_soffice(
+                input_path=rtf_file,
+                output_path=converted_docx_path,
+                convert_to_format="docx",
+            )
+            print(converted_docx_path)
             os.remove(rtf_file)  # remove original rtf file after conversion
 
-
-
-
-        return converted_docx
+        return converted_docx_path
 
 
 def _odts_to_docx(odt_files: str):
@@ -133,12 +133,12 @@ def _odts_to_docx(odt_files: str):
         odt_files (str): paths of odt files
 
     Returns:
-        converted_docx (str): path of the converted docx file
+        converted_docx_path (str): path of the converted docx file
     """
     if not odt_files:
         return
     else:
-        for i, odt_file in enumerate(
+        for _, odt_file in enumerate(
             tqdm(
                 odt_files,
                 total=len(odt_files),
@@ -146,15 +146,17 @@ def _odts_to_docx(odt_files: str):
             )
         ):
             # get output path for converted docx
-            converted_docx = os.path.splitext(odt_file)[0] + ".docx"
+            converted_docx_path = os.path.splitext(odt_file)[0] + ".docx"
 
             # convert to docx
-            pypandoc.convert_file(
-                source_file=odt_file, to="docx", outputfile=converted_docx
+            convert_file_with_soffice(
+                input_path=odt_file,
+                output_path=converted_docx_path,
+                convert_to_format="docx",
             )
 
-        os.remove(odt_file)  # remove original odt file after conversion
-        return converted_docx
+            os.remove(odt_file)  # remove original odt file after conversion
+        return converted_docx_path
 
 
 def _old_docs_to_docx(old_doc_files: str):
@@ -163,12 +165,12 @@ def _old_docs_to_docx(old_doc_files: str):
     Args:
         old_doc_files (str): paths of old doc files
     Returns:
-        converted_docx (str): path of the converted docx file
+        converted_docx_path (str): path of the converted docx file
     """
     if not old_doc_files:
         return
     else:
-        for i, old_doc_file in enumerate(
+        for _, old_doc_file in enumerate(
             tqdm(
                 old_doc_files,
                 total=len(old_doc_files),
@@ -176,14 +178,17 @@ def _old_docs_to_docx(old_doc_files: str):
             )
         ):
             # get output path for converted docx
-            converted_docx = os.path.splitext(old_doc_file)[0] + ".docx"
+            converted_docx_path = os.path.splitext(old_doc_file)[0] + ".docx"
 
             # convert to docx
-            doc2docx_convert(old_doc_file, converted_docx)
+            convert_file_with_soffice(
+                input_path=old_doc_file,
+                output_path=converted_docx_path,
+                convert_to_format="docx",
+            )
 
-
-        os.remove(old_doc_file)  # remove original old doc file after conversion
-        return converted_docx
+            os.remove(old_doc_file)  # remove original old doc file after conversion
+        return converted_docx_path
 
 
 def _pdf_to_docx(pdf_files: list[str]):
@@ -192,20 +197,21 @@ def _pdf_to_docx(pdf_files: list[str]):
     if not pdf_files:
         return
 
-    for i, pdf_file in enumerate(
+    for _, pdf_file in enumerate(
         tqdm(pdf_files, total=len(pdf_files), desc="converting pdfs to docx")
     ):
         try:
             # output docx path
-            converted_docx = os.path.splitext(pdf_file)[0] + ".docx"
+            converted_docx_path = os.path.splitext(pdf_file)[0] + ".docx"
 
             # Convert using pdf2docx
-            converter = pdf2docx_convert(pdf_file)
-            converter.convert(converted_docx)  # full document
-            converter.close()
+            convert_file_with_soffice(
+                input_path=pdf_file,
+                output_path=converted_docx_path,
+                convert_to_format="docx",
+            )
 
             os.remove(pdf_file)  # remove original pdf file after conversion
-
 
         except Exception as e:
             print(f"Unexpected error converting {pdf_file}: {e}. Skipping.")
@@ -221,33 +227,22 @@ def _txt_to_docx(txt_files: str):
     if not txt_files:
         return
     else:
-        for i, txt_file in enumerate(
+        for _, txt_file in enumerate(
             tqdm(
                 txt_files,
                 total=len(txt_files),
                 desc="convert txt files to docx",
             )
         ):
-            docx_for_txt_files = docx_Document()
-            with open(txt_file, "r", encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    try:
-                        docx_for_txt_files.add_paragraph(line.strip())
-                    except ValueError: # we sometimes get ValueError: Invalid XML character- likely due to invalid characters in the text file
-                        #handle the string error
-                        invalid_xml_chars_re = re.compile(
-                            r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]"
-                        )
-                        #retry
-                        line_new = invalid_xml_chars_re.sub("", line)
-                        docx_for_txt_files.add_paragraph(line_new.strip())
+            # get output path for converted docx
+            converted_docx_path = os.path.splitext(txt_file)[0] + ".docx"
 
-                
-                # get output path for converted docx
-                converted_docx = os.path.splitext(txt_file)[0] + ".docx"
-
-                # save converted docx file
-                docx_for_txt_files.save(converted_docx)
+            # save converted docx file
+            convert_file_with_soffice(
+                input_path=txt_file,
+                output_path=converted_docx_path,
+                convert_to_format="docx",
+            )
 
             os.remove(txt_file)  # remove original txt file after conversion
 
@@ -297,21 +292,25 @@ def combine_docx_files_as_pdf(
     """
     # retrieve output directory
     output_folder_name = os.path.basename(parent_folder_path)
-    output_dir = os.path.join(output_data_path, output_folder_name)    
+    output_dir = os.path.join(output_data_path, output_folder_name)
 
     # initialize pdf file that will contain all merged contents
     merged_pdf = PdfWriter()
 
     # Add text to the empty docx
-    print("*" * 100)
+    print("-" * 100)
     print(f"TOTAL DOCX FILES TO MERGE INTO PDFS {len(docx_files)}")
 
-    for i, docx_file in enumerate(docx_files): 
+    for i, docx_file in enumerate(docx_files):
         # add titles to each file being merged
-        _add_title_to_docx(docx_file, file_index=i)     
+        _add_title_to_docx(docx_file, file_index=i)
 
         # convert docx to pdf and merge with merged_pdf variable
         temp_pdf_path = _docx_to_pdf(docx_file)
+
+        # wait for file to be released
+        wait_for_file_release(temp_pdf_path)
+        
         merged_pdf.append(temp_pdf_path)
 
     # save merged pdf file
@@ -324,7 +323,7 @@ def combine_docx_files_as_pdf(
     try:
         split_pdf = _finalize_pdf(output_pdf_path)
         if split_pdf:
-            os.remove(output_pdf_path) # remove original large pdf if split was done
+            os.remove(output_pdf_path)  # remove original large pdf if split was done
     except Exception as e:
         print(f"Error finalizing PDF: {e}. Proceeding without splitting.")
 
@@ -340,7 +339,10 @@ def _docx_to_pdf(docx_path: str):
         str: path of converted pdf file
     """
     pdf_path = docx_path.replace(".docx", ".pdf")
-    docx2pdf_convert(docx_path, pdf_path)
+    # convert to pdf
+    convert_file_with_soffice(
+        input_path=docx_path, output_path=pdf_path, convert_to_format="pdf"
+    )
     return pdf_path
 
 
@@ -377,7 +379,7 @@ def _split_pdf_by_page_count(input_pdf_path: str, pages_per_file: int):
     for i in range(num_files):
         start = i * pages_per_file
         end = min(start + pages_per_file, total_pages)
-        
+
         writer = PdfWriter()
         for page_num in range(start, end):
             writer.add_page(reader.pages[page_num])
@@ -388,7 +390,7 @@ def _split_pdf_by_page_count(input_pdf_path: str, pages_per_file: int):
         print(f"Created {output_pdf_path} with pages {start + 1} to {end}.")
 
 
-def _finalize_pdf(pdf_path: str, pages_per_file=3000):
+def _finalize_pdf(pdf_path: str, pages_per_file=1000):
     """
     After creating a final merged PDF, check page count and split if needed.
 
@@ -403,7 +405,6 @@ def _finalize_pdf(pdf_path: str, pages_per_file=3000):
         )
         _split_pdf_by_page_count(pdf_path, pages_per_file=pages_per_file)
         return True
-        
 
     else:
         print(

@@ -6,7 +6,6 @@ Data utilities script. Contains functions concerning accessing/extraction of all
 import os
 import zipfile
 import re
-import os 
 import shutil
 from pathlib import Path
 
