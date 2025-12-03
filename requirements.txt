@@ -1,9 +1,13 @@
-# DOCX / Word tools
-python-docx==1.1.2
-
-# PDF tooling
+colorama==0.4.6
+fire==0.7.1
+fonttools==4.61.0
+lxml==6.0.2
+numpy==2.3.5
+opencv-python-headless==4.11.0.86
+pdf2docx==0.5.8
+pymupdf==1.26.6
 pypdf==5.1.0
-
-# Other tools
+python-docx==1.1.2
+termcolor==3.2.0
 tqdm==4.67.1
-
+typing-extensions==4.15.0
