@@ -76,7 +76,7 @@ Installing requirements (only done once!)
 uv pip install -r requirements.txt
 ```
 
-3. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal. The repository comes with a `dummy_input_folder` that contains text files with variour formats. After the step below, you will see your merged pdf in the output folder!
+3. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal. The repository comes with a `dummy_input_folder` that contains text files with various formats. After the step below, you will see your merged pdf in the output folder!
 ```
 python -m merge_files
 
