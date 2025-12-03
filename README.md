@@ -32,7 +32,7 @@ If you do not have Git installed, follow these steps:
 - **Windows**: Download and run the installer from [git-scm.com](https://git-scm.com/download/win).  
 
 ### 4. Install LibreOffice 
-Go to [this](https://www.libreoffice.org/download/download-libreoffice/) and download libre office. Please make sure you are installing it in the C drive. The standard location is `C:\Program Files\LibreOffice`. 
+Go to this [link](https://www.libreoffice.org/download/download-libreoffice/) and download libre office. Please make sure you are installing it in the C drive. The standard location is `C:\Program Files\LibreOffice`. 
 
 **Note**: *If* you are choosing to download it elsewhere (or it happens to be located elsewhere), please locate the path of the `soffice.exe` file. It is located inside the `LibreOffice\program` folder. Once you have located the `soffice.exe` file, please replace the `DEFAULT_SOFFICE` variable at the top of the `conversion_utils.py` script.
 
@@ -76,11 +76,13 @@ Installing requirements (only done once!)
 uv pip install -r requirements.txt
 ```
 
-3. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal
+3. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal. The repository comes with a `dummy_input_folder` that contains text files with variour formats. After the step below, you will see your merged pdf in the output folder!
 ```
 python -m merge_files
 
 ```
+
+
 ### 5. Glimpses of output and different cases
 
 #### 5.1 Rerunning for new input folders
