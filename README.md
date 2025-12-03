@@ -75,11 +75,11 @@ uv pip install -r requirements.txt
 source venv\Scripts\activate
 ```
 
-
 4. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal
+```
+python -m merge_files
 
-    python -m merge_files
-
+```
 ### 5. Glimpses of output and different cases
 
 #### 5.1 Rerunning for new input folders
