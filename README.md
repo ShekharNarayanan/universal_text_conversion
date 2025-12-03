@@ -35,6 +35,7 @@ If you do not have Git installed, follow these steps:
 Go to [this](https://www.libreoffice.org/download/download-libreoffice/) and download libre office. Please make sure you are installing it in the C drive. The standard location is `C:\Program Files\LibreOffice`. 
 
 **Note**: *If* you are choosing to download it elsewhere (or it happens to be located elsewhere), please locate the path of the `soffice.exe` file. It is located inside the `LibreOffice\program` folder. Once you have located the `soffice.exe` file, please replace the `DEFAULT_SOFFICE` variable at the top of the `conversion_utils.py` script.
+
 ![](img/soffice_path.PNG)
 
 
@@ -56,28 +57,26 @@ You can now close the git bash terminal.
 cd path/to/your/project/folder
 ```
 
-2. Making a uv environment with python 3.10
-**The step below only has to be done once!**
+2. Making a uv environment. 
 
-Initializing the environment 
+Initializing the environment (only done once!)
 ```
 uv venv 
-venv\Scripts\activate
 ```
-Installing requirements (only done once)
+
+Activating the environment (This is done every time you wish to run the script!)
+```
+.venv\Scripts\activate
+
+```
+
+Installing requirements (only done once!)
 
 ```
 uv pip install -r requirements.txt
 ```
 
-3. 
-**The step below has to be done everytime you wish to run the scripts as it activates the environment!**
-
-```
-source venv\Scripts\activate
-```
-
-4. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal
+3. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal
 ```
 python -m merge_files
 
@@ -96,16 +95,12 @@ The python library `tqdm` was used to add a progress bar while the text files ar
 
 ![](img/output_img_2.PNG)
 
-#### 5.3 Skipping corrupt files
 
-The output will show you which pdfs/docx files are corrupt and could not be opened by the `pdfplumber` package and then skip to the next valid pdf file.
-
-![](img/output_img_3.PNG)
 
 ## :book: Additional Notes
 - If you have extremely large PDFs generated, the script will automatically split them to keep file sizes manageable.
 
-- The default number of pages is set to `3000` for a part if the pdf has to be split. You can change this parameter in the `finalize_pdfs()` function in `data_utils.py` script.
+- The default number of pages is set to `1000` for a part if the pdf has to be split. You can change this parameter in the `_finalize_pdf` function in `conversion_utils.py` script.
 
 And you're all set! 
 
