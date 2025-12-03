@@ -8,6 +8,7 @@ NOTE: Script functionalities are limited to Windows. Reliability of conversion i
 import os
 import subprocess
 import time
+from pdf2docx import Converter
 from docx import (
     Document as docx_Document,
 )  
@@ -205,11 +206,8 @@ def _pdf_to_docx(pdf_files: list[str]):
             converted_docx_path = os.path.splitext(pdf_file)[0] + ".docx"
 
             # Convert using pdf2docx
-            convert_file_with_soffice(
-                input_path=pdf_file,
-                output_path=converted_docx_path,
-                convert_to_format="docx",
-            )
+            cv = Converter(pdf_file)
+            cv.convert(converted_docx_path, start=0, end=None)
 
             os.remove(pdf_file)  # remove original pdf file after conversion
 
