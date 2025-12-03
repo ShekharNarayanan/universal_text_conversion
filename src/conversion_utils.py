@@ -21,7 +21,7 @@ from tqdm import tqdm
 from src.data_utils import output_data_path
 
 
-# MOST COMMON LibreOffice install path
+# MOST COMMON LibreOffice install path (replace with your own path if different)
 DEFAULT_SOFFICE = r"C:\Program Files\LibreOffice\program\soffice.exe"
 
 
