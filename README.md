@@ -13,6 +13,20 @@ A repository for handling virtually **_all_** types unstructured text documents 
 
 <img src="img/flowchart.png" alt="Flowchart" width="50%" height="50%">
 
+## For Returning Users:
+Assuming you already have the repository and the environment on your computer, you need to do the following:
+
+1. Open Windows command window and navigate to your project folder using `cd path/to/project` and:
+```
+git pull
+```
+2. Activate and sync the environment
+
+```
+.venv\Scripts\activate
+uv pip sync requirements.txt
+```
+
 ## :wrench: Installation
 
 ### 1. Install Python
