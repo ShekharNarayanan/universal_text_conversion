@@ -1,8 +1,6 @@
 # Universal Text Conversion :sparkles:
 A repository for handling virtually **_all_** types unstructured text documents and converting them into docx or pdfs. Essentially parses through several nested folders (zipped or otherwise) to access all the text files and convert them to pdf. Used for the Department of Organization Studies.
 
-**NOTE: Script functionalities are limited to Windows. Reliability of conversion is strictly based on third-party libraries used.**
-
 ## :zap: Features
 1. **Automatic Zip Extraction**  
    - Handles top-level and nested ZIP archives.  
@@ -33,8 +31,12 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 If you do not have Git installed, follow these steps:
 - **Windows**: Download and run the installer from [git-scm.com](https://git-scm.com/download/win).  
 
-### 4. Install the Pandoc library 
-Go to [this](https://github.com/jgm/pandoc/releases/tag/3.8.2.1) link and then download the file named `pandoc-3.8.2.1-windows-x86_64.msi`.
+### 4. Install LibreOffice 
+Go to [this](https://www.libreoffice.org/download/download-libreoffice/) and download libre office. Please make sure you are installing it in the C drive. The standard location is `C:\Program Files\LibreOffice`. 
+
+**Note**: *If* you are choosing to download it elsewhere (or it happens to be located elsewhere), please locate the path of the `soffice.exe` file. It is located inside the `LibreOffice\program` folder. Once you have located the `soffice.exe` file, please replace the `DEFAULT_SOFFICE` variable at the top of the `conversion_utils.py` script.
+![](img/soffice_path.PNG)
+
 
 ## :rocket: Usage: 
 Go to a desired folder location in your PC and open git bash. This can be done by right clicking and selecting `open git bash here`.
@@ -59,8 +61,8 @@ cd path/to/your/project/folder
 
 Initializing the environment 
 ```
-uv venv --python 3.10 venv
-venv/Scripts/activate
+uv venv 
+venv\Scripts\activate
 ```
 Installing requirements (only done once)
 
