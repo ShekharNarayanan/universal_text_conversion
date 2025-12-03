@@ -1,32 +1,9 @@
-pywin32==305
-pywin32-ctypes==0.2.3
-
 # DOCX / Word tools
 python-docx==1.1.2
-doc2docx==0.2.4
-docx2pdf==0.1.8
-docxcompose==1.4.0
 
 # PDF tooling
-pymupdf==1.26.6
-pdf2docx==0.5.8
 pypdf==5.1.0
-pdfplumber==0.11.4
-pypdfium2==4.30.0
-
-# Pandoc 
-pypandoc==1.15
-
 
 # Other tools
-pillow==11.0.0
-lxml==5.3.0
 tqdm==4.67.1
-fire==0.7.1
-requests==2.32.5
-typing_extensions==4.14.1
-pydantic==2.11.7
-termcolor==3.2.0
-ruamel-yaml==0.18.15
-click==8.2.1
-spire-doc==13.1.0
+
