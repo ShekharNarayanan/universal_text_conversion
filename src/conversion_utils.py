@@ -57,6 +57,9 @@ def convert_file_with_soffice(
     )
 
 def wait_for_file_release(path, timeout=5):
+    """
+    Wait for libreoffice to release file after processing
+    """
     start = time.time()
     while time.time() - start < timeout:
         try:
