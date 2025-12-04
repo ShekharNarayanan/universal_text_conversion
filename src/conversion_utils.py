@@ -1,8 +1,6 @@
 """
 Conversion utilities script. Contains functions concerning conversion of file formats.
 
-NOTE: Script functionalities are limited to Windows. Reliability of conversion is strictly based on third-party libraries used.
-
 """
 
 import os
