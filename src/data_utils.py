@@ -24,7 +24,7 @@ def copy_input_folders_to_intermediate(src,dst,symlinks=False, ignore=None):
         d = os.path.join(dst, item)
 
         if os.path.exists(d):
-            print("test skipping existing file/folder:")
+            print("skipping folder already in intermediate_output folder:")
             continue  # Skip existing files/folders
         if os.path.isdir(s): # copy if source is a directory
             shutil.copytree(s, d, symlinks, ignore)
