@@ -16,6 +16,7 @@ from pypdf import PdfWriter, PdfReader
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
 import io, os
+import sys
 
 from tqdm import tqdm
 
@@ -43,18 +44,26 @@ def convert_file_with_soffice(
     """
     # extract output dir from output_path
     output_dir = os.path.dirname(output_path)
-    subprocess.run(
-        [
-            soffice,
-            "--headless",
-            "--convert-to",
-            convert_to_format,
-            str(input_path),
-            "--outdir",
-            str(output_dir),
-        ],
-        check=True,
-    )
+    try:
+        subprocess.run(
+            [
+                soffice,
+                "--headless",
+                "--convert-to",
+                convert_to_format,
+                str(input_path),
+                "--outdir",
+                str(output_dir),
+            ],
+            check=True,
+        )
+    except FileNotFoundError:
+        print("***********************************************************************")
+        print("You do not have LibreOffice installed. Please install it and try again.")
+        print("************************************************************************")
+        print("")
+        sys.exit()
+
 
 def wait_for_file_release(path, timeout=5):
     """
