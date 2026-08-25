@@ -73,21 +73,15 @@ cd path/to/your/project/folder
 
 2. Making a uv environment. 
 
-Initializing the environment (only done once!)
+Initializing the environment and downloading the dependencies
 ```
-uv venv 
+uv sync 
 ```
 
 Activating the environment (This is done every time you wish to run the script!)
 ```
 .venv\Scripts\activate
 
-```
-
-Installing requirements (only done once!)
-
-```
-uv pip install -r requirements.txt
 ```
 
 3. To run the merging script, first activate your environment (if you haven't already) and then write the code below in the windows terminal. The repository comes with a `dummy_input_folder` that contains text files with various formats. After the step below, you will see your merged pdf in the output folder!
